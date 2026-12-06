@@ -1,0 +1,10 @@
+fastapi>=0.110,<1
+uvicorn[standard]>=0.27,<1
+ultralytics>=8.0.0,<9
+opencv-python-headless>=4.9,<5
+python-multipart>=0.0.9
+Pillow>=10
+numpy>=1.26
+pandas>=2.1
+python-dotenv>=1
+pytest>=8

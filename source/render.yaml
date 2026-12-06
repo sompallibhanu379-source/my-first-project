@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: roadsight-pothole-detector
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/status
+    envVars:
+      - key: MODEL_PATH
+        value: models/pothole_best.pt
+      - key: MAX_UPLOAD_MB
+        value: "40"

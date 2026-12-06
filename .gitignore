@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+.DS_Store
+node_modules/
+data/raw/
+data/processed/
+runs/
+models/*.pt
+uploads/
+outputs/
+*.log

@@ -57,7 +57,27 @@ mAP measures object detection performance at specified intersection-over-union t
 | `packages.txt` | Linux dependencies including FFmpeg |
 | `README.md` | Project documentation |
 
-The original local training scripts, dataset preparation scripts, dataset configuration, backend/frontend sources and experiment artifacts have not yet been imported into this repository. This repository currently contains the deployable inference application, not the full training workspace.
+## Original project source
+
+The [source/](source/) directory contains the original local FastAPI and browser frontend implementation, training and evaluation scripts, dataset converter, tests, documentation, Dockerfile and Render configuration. These are kept separate from the deployed Streamlit app so that the root requirements and live demo stay intact.
+
+- [Dataset preparation](source/scripts/prepare_rdd2022.py), [training](source/scripts/train.py) and [evaluation](source/scripts/evaluate.py)
+- [FastAPI backend](source/backend/main.py) and [browser frontend](source/frontend/)
+- [Original project setup guide](source/README.md), [documentation](source/docs/) and [tests](source/tests/)
+
+The dataset converter was updated to accept both `D40` and `POTHOLE` labels. Its two included tests passed in a local check; the second is only a minimal smoke test. The original FastAPI app is a separate prototype and has not been end-to-end tested here. It stores output images on disk and exposes an output history; do not expose it publicly without access controls and retention safeguards.
+
+To try the original backend locally from the repository root (macOS/Linux, with a compatible Python environment):
+
+```bash
+cd source
+python -m pip install -r requirements.txt
+MODEL_PATH=../best.pt python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. The original Docker/Render files are starter configurations and require separate deployment setup and checkpoint placement. The hosted Streamlit demo does not use them.
+
+Raw datasets, virtual environments, credentials, generated training outputs, and local media are not included. Obtain the dataset from its official source and follow its applicable terms. The original setup guide describes the starter workflow; the root `best.pt` is the trained model used by the current live demo.
 
 ## Run locally
 

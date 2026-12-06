@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoadSight | Intelligent Pothole Detection</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brandmark">R</div><div><b>RoadSight</b><small>VISION SYSTEM</small></div></div>
+    <div class="navlabel">WORKSPACE</div>
+    <a class="nav active" href="#overview">▦ <span>Overview</span></a>
+    <a class="nav" href="#detect">◎ <span>Detection studio</span></a>
+    <a class="nav" href="#live">◉ <span>Live camera</span></a>
+    <div class="sidebottom"><div class="statusdot"></div><span>Local inference server</span></div>
+  </aside>
+  <main class="main">
+    <header><div><div class="eyebrow">COMPUTER VISION / AIC304A</div><h1>Road condition intelligence</h1><p class="muted">YOLOv8n-based pothole localisation prototype</p></div><div class="serverpill"><i></i><span id="serverStatus">Checking model…</span></div></header>
+    <section id="modelNotice" class="notice hidden"></section>
+    <section id="overview" class="stats">
+      <article class="stat"><span>MODEL</span><strong>YOLOv8n</strong><small id="modelType">Loading model</small></article>
+      <article class="stat"><span>INPUT SIZE</span><strong>640 × 640</strong><small>Letterbox preprocessing</small></article>
+      <article class="stat"><span>DETECTION CLASS</span><strong>Pothole</strong><small>Single-class target · D40</small></article>
+      <article class="stat"><span>LAST SCAN</span><strong id="lastScan">—</strong><small>Current session</small></article>
+    </section>
+    <section id="detect" class="panel">
+      <div class="panelhead"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><h2>Detection studio</h2><p class="muted">Upload a road image or video to inspect model predictions.</p></div><span class="tag">IMAGE / VIDEO</span></div>
+      <div class="tabs"><button class="tab active" data-tab="image">Image</button><button class="tab" data-tab="video">Video</button></div>
+      <div id="imagePane" class="uploadarea">
+        <input id="imageInput" type="file" accept="image/*" hidden>
+        <div class="uploadicon">↑</div><h3>Drop a road image here</h3><p class="muted">JPG, PNG or WEBP · Max 40 MB</p><button class="primary" id="chooseImage">Choose image</button>
+      </div>
+      <div id="videoPane" class="uploadarea hidden">
+        <input id="videoInput" type="file" accept="video/mp4,video/quicktime,video/x-msvideo" hidden>
+        <div class="uploadicon">▶</div><h3>Upload road footage</h3><p class="muted">MP4, MOV or AVI · Max 40 MB · Up to 1,800 frames</p><button class="primary" id="chooseVideo">Choose video</button>
+      </div>
+      <div id="progress" class="progress hidden"><div></div><span>Running inference…</span></div>
+      <div id="result" class="result hidden">
+        <div class="resulthead"><div><span class="eyebrow">INFERENCE OUTPUT</span><h3 id="resultTitle">Detection result</h3></div><span id="resultBadge" class="tag green">Complete</span></div>
+        <div class="resultmedia"><img id="resultImage" alt="Annotated detection result"><video id="resultVideo" controls class="hidden"></video></div>
+        <div class="resultstats"><div><small>DETECTIONS</small><b id="count">0</b></div><div><small>INFERENCE TIME</small><b id="latency">—</b></div><div><small>INFERENCE FPS</small><b id="fps">—</b></div></div>
+        <div id="detectionList" class="detectionlist"></div>
+      </div>
+    </section>
+    <section id="live" class="panel">
+      <div class="panelhead"><div><div class="eyebrow">REAL-TIME INPUT</div><h2>Live camera</h2><p class="muted">Browser webcam frames are sent to the local inference API.</p></div><span class="tag">WEBCAM</span></div>
+      <div class="camera"><video id="camera" autoplay playsinline muted></video><img id="cameraResult" class="hidden" alt="Live annotated frame"><div id="cameraPlaceholder">Camera preview appears here</div></div>
+      <div class="actions"><button class="primary" id="startCamera">Start camera</button><button class="secondary" id="stopCamera" disabled>Stop</button><span class="muted" id="cameraStatus">Camera is off</span></div>
+      <p class="tiny muted">Allow camera permission when your browser asks. Webcam requires localhost or HTTPS.</p>
+    </section>
+    <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body></html>

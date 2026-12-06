@@ -1,0 +1,195 @@
+from pathlib import Path
+import os, csv, time, uuid, shutil
+from typing import Optional
+import cv2
+import numpy as np
+from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from ultralytics import YOLO
+
+BASE = Path(__file__).resolve().parent.parent
+UPLOADS = BASE / "uploads"
+OUTPUTS = BASE / "outputs"
+MODELS = BASE / "models"
+for folder in (UPLOADS, OUTPUTS, MODELS):
+    folder.mkdir(exist_ok=True)
+
+CUSTOM_MODEL = Path(os.getenv("MODEL_PATH", str(MODELS / "pothole_best.pt")))
+FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "yolov8n.pt")
+CONF = float(os.getenv("CONFIDENCE", "0.25"))
+IOU = float(os.getenv("IOU", "0.50"))
+IMGSZ = int(os.getenv("IMAGE_SIZE", "640"))
+MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "40"))
+
+app = FastAPI(title="Intelligent Pothole Detection", version="1.0.0")
+app.mount("/static", StaticFiles(directory=str(BASE / "frontend")), name="static")
+_model = None
+_model_path = None
+_is_custom = False
+
+def get_model():
+    global _model, _model_path, _is_custom
+    chosen = CUSTOM_MODEL if CUSTOM_MODEL.exists() else Path(FALLBACK_MODEL)
+    chosen_s = str(chosen)
+    if _model is None or _model_path != chosen_s:
+        try:
+            _model = YOLO(chosen_s)
+            _model_path = chosen_s
+            _is_custom = CUSTOM_MODEL.exists()
+        except Exception as exc:
+            raise RuntimeError(f"Could not load model {chosen_s}: {exc}") from exc
+    return _model
+
+def is_custom_model():
+    return bool(_is_custom)
+
+def run_detection(image: np.ndarray, conf: Optional[float] = None):
+    if image is None or image.size == 0:
+        raise ValueError("The uploaded image could not be decoded.")
+    model = get_model()
+    t0 = time.perf_counter()
+    result = model.predict(source=image, imgsz=IMGSZ, conf=conf or CONF, iou=IOU, verbose=False)[0]
+    elapsed = (time.perf_counter() - t0) * 1000
+    annotated = result.plot()
+    h, w = image.shape[:2]
+    detections = []
+    if result.boxes is not None:
+        for box in result.boxes:
+            x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
+            score = float(box.conf[0])
+            cls_id = int(box.cls[0])
+            name = result.names.get(cls_id, str(cls_id))
+            area_pct = max(0.0, (x2-x1)*(y2-y1)/(w*h)*100)
+            detections.append({
+                "class": name, "confidence": round(score, 4),
+                "box": [round(x1,1), round(y1,1), round(x2,1), round(y2,1)],
+                "visual_area_percent": round(area_pct, 3)
+            })
+    return annotated, detections, elapsed
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return (BASE / "frontend" / "index.html").read_text(encoding="utf-8")
+
+@app.get("/api/status")
+def status():
+    try:
+        get_model()
+        return {
+            "ok": True,
+            "model": _model_path,
+            "model_type": "custom pothole-trained YOLOv8n" if _is_custom else "generic COCO-pretrained YOLOv8n (demo only)",
+            "custom_trained": _is_custom,
+            "message": "Custom pothole model loaded." if _is_custom else "Train on RDD2022 D40 and place best.pt at models/pothole_best.pt."
+        }
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+
+async def read_upload(file: UploadFile, allowed: set[str]):
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(400, f"Unsupported file type: {suffix}")
+    content = await file.read()
+    if len(content) > MAX_MB * 1024 * 1024:
+        raise HTTPException(413, f"File exceeds {MAX_MB} MB limit.")
+    return content, suffix
+
+@app.post("/api/detect/image")
+async def detect_image(file: UploadFile = File(...), confidence: float = CONF):
+    content, suffix = await read_upload(file, {".jpg", ".jpeg", ".png", ".webp", ".bmp"})
+    arr = np.frombuffer(content, np.uint8)
+    image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    try:
+        annotated, detections, ms = run_detection(image, confidence)
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+    out_name = f"{uuid.uuid4().hex}.jpg"
+    out_path = OUTPUTS / out_name
+    cv2.imwrite(str(out_path), annotated)
+    return {
+        "image_url": f"/api/output/{out_name}",
+        "detections": detections,
+        "count": len(detections),
+        "latency_ms": round(ms, 2),
+        "fps": round(1000/ms, 2) if ms > 0 else 0,
+        "model_type": "custom" if is_custom_model() else "generic_demo",
+        "note": None if is_custom_model() else "This is a generic pretrained demo, not a pothole-trained model. Train the RDD2022 D40 model for valid project results."
+    }
+
+@app.post("/api/detect/frame")
+async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
+    content, _ = await read_upload(file, {".jpg", ".jpeg", ".png"})
+    image = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
+    try:
+        annotated, detections, ms = run_detection(image, confidence)
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+    ok, buf = cv2.imencode(".jpg", annotated)
+    if not ok:
+        raise HTTPException(500, "Could not encode result frame.")
+    import base64
+    return {
+        "image_base64": base64.b64encode(buf).decode("ascii"),
+        "detections": detections, "count": len(detections),
+        "latency_ms": round(ms, 2),
+        "model_type": "custom" if is_custom_model() else "generic_demo"
+    }
+
+@app.post("/api/detect/video")
+async def detect_video(file: UploadFile = File(...), confidence: float = CONF):
+    content, suffix = await read_upload(file, {".mp4", ".mov", ".avi", ".m4v"})
+    source = UPLOADS / f"{uuid.uuid4().hex}{suffix}"
+    source.write_bytes(content)
+    cap = cv2.VideoCapture(str(source))
+    if not cap.isOpened():
+        source.unlink(missing_ok=True)
+        raise HTTPException(400, "Could not open this video.")
+    fps_in = cap.get(cv2.CAP_PROP_FPS) or 25
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    out_name = f"{uuid.uuid4().hex}.mp4"
+    out_path = OUTPUTS / out_name
+    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height))
+    total_frames, total_dets, total_ms = 0, 0, 0.0
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            annotated, dets, ms = run_detection(frame, confidence)
+            writer.write(annotated)
+            total_frames += 1
+            total_dets += len(dets)
+            total_ms += ms
+            if total_frames >= 1800:
+                break
+    finally:
+        cap.release()
+        writer.release()
+        source.unlink(missing_ok=True)
+    if total_frames == 0:
+        out_path.unlink(missing_ok=True)
+        raise HTTPException(400, "No readable frames found.")
+    avg_ms = total_ms / total_frames
+    return {
+        "video_url": f"/api/output/{out_name}", "frames_processed": total_frames,
+        "detections_total": total_dets, "avg_inference_ms": round(avg_ms,2),
+        "inference_fps": round(1000/avg_ms,2) if avg_ms else 0,
+        "model_type": "custom" if is_custom_model() else "generic_demo",
+        "note": None if is_custom_model() else "Generic pretrained demo only; train the custom D40 model for project results."
+    }
+
+@app.get("/api/output/{name}")
+def output_file(name: str):
+    path = OUTPUTS / Path(name).name
+    if not path.exists():
+        raise HTTPException(404, "Output not found.")
+    return FileResponse(path)
+
+@app.get("/api/history")
+def history():
+    rows = []
+    for p in sorted(OUTPUTS.glob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True)[:20]:
+        rows.append({"name": p.name, "url": f"/api/output/{p.name}"})
+    return {"items": rows}
