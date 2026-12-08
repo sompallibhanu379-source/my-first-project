@@ -67,3 +67,7 @@ Report drafts offer an explicit street map opt-in (Leaflet 1.9.4 pinned with SRI
 ## Phase 9: deployment preparation
 
 See [public deployment readiness](PUBLIC_DEPLOYMENT.md). Local-only staging retained; no public hosting yet. Existing paid Render blueprint disabled. Added upload, dimension and concurrency safeguards, expiring temporary media and CPU container preparation. Build, runtime and mobile tests pending. Public authentication, per-user output authorization and resource benchmarking remain release blockers.
+
+## Phase 10: invite-only hosted pilot candidate
+
+Added opt-in Render HTTPS pilot with separate invitation and admin credentials, browser-session-owned outputs, quotas, and an ONNX CPU runtime candidate. The existing local mode and main branch are unchanged. Free-only blueprint prepared; no service created. Build, model parity, memory, security and real mobile tests are release gates.

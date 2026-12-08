@@ -2,7 +2,7 @@
   const el=id=>document.getElementById(id);
   const headers={'X-RoadSight-Local':'1'};
   if(document.documentElement.dataset.storage==='supabase'){
-    document.querySelector('#dashboard .panelhead .muted').textContent='Private cloud reports. Local administrator login required.';
+    document.querySelector('#dashboard .panelhead .muted').textContent='Private cloud reports. Administrator login required.';
   }
   let refreshVersion=0, currentFilter='all';
   const filterLabels={all:'All reports',pending:'Pending review',reviewed:'Reviewed',repair_reported:'Repair reported'};
@@ -56,7 +56,7 @@
     const version=++refreshVersion;
     try{
       const response=await request('/api/reports?filter='+encodeURIComponent(currentFilter));const data=await response.json();if(version!==refreshVersion)return;
-      el('adminLogin').classList.add('hidden');el('adminContent').classList.remove('hidden');el('adminLogout').classList.remove('hidden');el('refreshReports').classList.remove('hidden');el('adminStatus').textContent='Signed in as local administrator.';
+      el('adminLogin').classList.add('hidden');el('adminContent').classList.remove('hidden');el('adminLogout').classList.remove('hidden');el('refreshReports').classList.remove('hidden');el('adminStatus').textContent='Signed in as administrator.';
       el('dashTotal').textContent=data.counts.total;el('dashPending').textContent=data.counts.pending;el('dashReviewed').textContent=data.counts.reviewed;el('dashRepaired').textContent=data.counts.repair_reported;
       el('dashList').replaceChildren(...data.reports.map(card));window.RoadPlot.render(data.reports);window.RoadMaps.setDashboard(data.reports);window.RoadAnalytics.render(data);el('dashStatus').textContent=data.reports.length?'Showing '+data.reports.length+' of '+data.counts[currentFilter==='all'?'total':currentFilter]+' matching reports.':'No reports match this status.';
     }catch(e){if(version===refreshVersion){locked(e.message);}}

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from PIL import Image, UnidentifiedImageError
 from . import cloud_reports
 from .admin import require_admin
+from . import pilot
 
 router = APIRouter()
 DB_PATH = Path(__file__).resolve().parent.parent / "reports_private" / "reports.sqlite3"
@@ -93,12 +94,15 @@ def store_selected(report: Report):
 async def create_report(request: Request):
     if os.getenv("ROADSIGHT_LOCAL_REPORTS") != "1":
         raise HTTPException(403, "Local reporting is disabled. Start the local server with ROADSIGHT_LOCAL_REPORTS=1.")
-    # Reject remote connections and non-local browser origins; do not use behind a proxy.
-    allowed = {"127.0.0.1:8000", "localhost:8000"}
-    if not request.client or request.client.host not in {"127.0.0.1", "::1"} or request.headers.get("host") not in allowed:
-        raise HTTPException(403, "Local requests only.")
-    if request.headers.get("origin") not in {"http://"+host for host in allowed}:
-        raise HTTPException(403, "Open the local application to save reports.")
+    if pilot.enabled():
+        pilot.check_origin(request)
+    else:
+        # Reject remote connections and non-local browser origins; do not use behind a proxy.
+        allowed = {"127.0.0.1:8000", "localhost:8000"}
+        if not request.client or request.client.host not in {"127.0.0.1", "::1"} or request.headers.get("host") not in allowed:
+            raise HTTPException(403, "Local requests only.")
+        if request.headers.get("origin") not in {"http://"+host for host in allowed}:
+            raise HTTPException(403, "Open the local application to save reports.")
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "JSON required.")
     body = bytearray()
@@ -126,6 +130,12 @@ async def create_report(request: Request):
 from fastapi.responses import Response
 
 def require_dashboard(request: Request, write: bool = False):
+    if pilot.enabled():
+        pilot.check_origin(request)
+        if request.headers.get('x-roadsight-local') != '1':
+            raise HTTPException(403,'Use the dashboard.')
+        require_admin(request)
+        return
     allowed = {"127.0.0.1:8000", "localhost:8000"}
     if os.getenv("ROADSIGHT_LOCAL_REPORTS") != "1":
         raise HTTPException(403, "Local reporting disabled.")

@@ -8,6 +8,7 @@ import time
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
+from . import pilot
 
 router = APIRouter()
 COOKIE = "roadsight_admin"
@@ -18,6 +19,11 @@ _failures = []
 _ALLOWED = {"127.0.0.1:8000", "localhost:8000"}
 
 def require_local(request: Request, write=False):
+    if pilot.enabled():
+        pilot.check_origin(request)
+        if request.headers.get('x-roadsight-local') != '1':
+            raise HTTPException(403,'Use the dashboard.')
+        return
     if not request.client or request.client.host not in {"127.0.0.1", "::1"} or request.headers.get("host") not in _ALLOWED:
         raise HTTPException(403, "Local dashboard only.")
     if request.headers.get("x-roadsight-local") != "1" or request.headers.get("sec-fetch-site") not in {None, "same-origin"}:
@@ -80,7 +86,7 @@ async def login(request: Request):
         _sessions[token] = now + SESSION_SECONDS
     response = result({"authenticated":True})
     # HTTP localhost only. HTTPS production requires Secure cookies and different access controls.
-    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict", path="/api")
+    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, secure=pilot.enabled(), samesite="strict", path="/api")
     return response
 
 @router.post("/api/admin/logout")
@@ -89,5 +95,5 @@ def logout(request: Request):
     with _lock:
         _sessions.pop(request.cookies.get(COOKIE, ""), None)
     response = result({"authenticated":False})
-    response.delete_cookie(COOKIE, path="/api", httponly=True, samesite="strict")
+    response.delete_cookie(COOKIE, path="/api", httponly=True, secure=pilot.enabled(), samesite="strict")
     return response

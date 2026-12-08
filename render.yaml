@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: roadsight-v2-pilot
+    runtime: docker
+    branch: v2-road-monitoring
+    plan: free
+    dockerfilePath: ./source/Dockerfile.pilot
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: ROADSIGHT_PILOT
+        value: "1"
+      - key: ROADSIGHT_REPORT_STORAGE
+        value: supabase
+      - key: ROADSIGHT_LOCAL_REPORTS
+        value: "1"
+      - key: ROADSIGHT_SUPABASE_URL
+        sync: false
+      - key: ROADSIGHT_SUPABASE_SECRET_KEY
+        sync: false
+      - key: ROADSIGHT_INVITE_PASSWORD
+        sync: false
+      - key: ROADSIGHT_ADMIN_PASSWORD
+        sync: false

@@ -1,0 +1,18 @@
+# Invited pilot: build from the repository root, using the original trained checkpoint.
+FROM python:3.11-slim AS export
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgl1 && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir "ultralytics>=8,<9" "onnx>=1.16,<2"
+COPY best.pt /build/best.pt
+RUN python -c "from ultralytics import YOLO; m=YOLO('best.pt'); assert len(m.names)==1, m.names; m.export(format='onnx',imgsz=640,opset=17,dynamic=False,simplify=False,nms=False,device='cpu',batch=1)"
+FROM python:3.11-slim
+WORKDIR /app/source
+COPY source/requirements-pilot.txt .
+RUN pip install --no-cache-dir -r requirements-pilot.txt
+COPY source/backend ./backend
+COPY source/frontend ./frontend
+COPY --from=export /build/best.onnx /app/best.onnx
+RUN useradd -m roadsight && mkdir -p models uploads outputs reports_private && chown -R roadsight:roadsight /app
+USER roadsight
+ENV PORT=10000 MODEL_PATH=/app/best.onnx DETECTION_DEVICE=cpu MAX_UPLOAD_MB=10 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ROADSIGHT_PILOT=1
+CMD ["sh","-c","uvicorn backend.main:app --host 0.0.0.0 --port ${PORT} --workers 1"]
