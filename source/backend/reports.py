@@ -124,7 +124,7 @@ def require_dashboard(request: Request, write: bool = False):
     if write and request.headers.get("origin") not in {"http://"+host for host in allowed}:
         raise HTTPException(403, "Use the local dashboard.")
 
-def list_reports(db_path: Path = DB_PATH):
+def list_reports(db_path: Path = DB_PATH, filter_status: Literal['all','pending','reviewed','repair_reported'] = 'all'):
     empty = {"total":0,"pending":0,"reviewed":0,"repair_reported":0}
     if not db_path.is_file():
         return {"counts":empty,"reports":[]}
@@ -137,16 +137,21 @@ def list_reports(db_path: Path = DB_PATH):
             counts["total"] += count
             if status in ("pending","reviewed","repair_reported"):
                 counts[status] = count
-        rows = db.execute("""SELECT id,created_at,detected_at,source,detection_count,max_confidence,
+        query = """SELECT id,created_at,detected_at,source,detection_count,max_confidence,
             latitude,longitude,location_source,accuracy_m,location_captured_at,notes,status,
-            evidence_jpeg IS NOT NULL AS has_evidence FROM reports ORDER BY created_at DESC LIMIT 100""").fetchall()
+            evidence_jpeg IS NOT NULL AS has_evidence FROM reports"""
+        params = ()
+        if filter_status != "all":
+            query += " WHERE status = ?"
+            params = (filter_status,)
+        rows = db.execute(query + " ORDER BY created_at DESC LIMIT 100", params).fetchall()
         return {"counts":counts,"reports":[dict(row) for row in rows]}
 
 @router.get("/api/reports")
-def dashboard(request: Request):
+def dashboard(request: Request, filter: Literal['all','pending','reviewed','repair_reported'] = 'all'):
     require_dashboard(request)
     from fastapi.responses import JSONResponse
-    return JSONResponse(list_reports(), headers={"Cache-Control":"no-store"})
+    return JSONResponse(list_reports(filter_status=filter), headers={"Cache-Control":"no-store"})
 
 @router.get("/api/reports/{report_id}/evidence")
 def report_evidence(report_id: uuid.UUID, request: Request):

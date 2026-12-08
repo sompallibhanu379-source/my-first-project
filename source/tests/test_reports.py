@@ -31,3 +31,16 @@ def test_no_fake_device_location(tmp_path):
 def test_image_requires_evidence(tmp_path):
     with pytest.raises(ValueError):
         reports.store_report(make_report(source="image"),tmp_path/"reports.sqlite3")
+
+def test_dashboard_filter_counts(tmp_path):
+    path=tmp_path/"reports.sqlite3"
+    first=make_report()
+    second=make_report()
+    reports.store_report(first,path)
+    reports.store_report(second,path)
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE reports SET status='reviewed' WHERE id=?", (str(second.submission_id),))
+    data=reports.list_reports(path, "pending")
+    assert data["counts"] == {"total":2,"pending":1,"reviewed":1,"repair_reported":0}
+    assert [row["id"] for row in data["reports"]] == [str(first.submission_id)]
+    assert reports.list_reports(path,"repair_reported")["reports"] == []

@@ -1,7 +1,8 @@
 (() => {
   const el=id=>document.getElementById(id);
   const headers={'X-RoadSight-Local':'1'};
-  let refreshVersion=0;
+  let refreshVersion=0, currentFilter='all';
+  const filterLabels={all:'All reports',pending:'Pending review',reviewed:'Reviewed',repair_reported:'Repair reported'};
   const labels={pending:'Pending review',reviewed:'Reviewed',repair_reported:'Repair reported'};
   function node(tag,text,cls){const n=document.createElement(tag); if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
   async function request(url,opts={}){
@@ -34,12 +35,18 @@
   async function refresh(){
     const version=++refreshVersion;
     try{
-      const response=await request('/api/reports');const data=await response.json();if(version!==refreshVersion)return;
+      const response=await request('/api/reports?filter='+encodeURIComponent(currentFilter));const data=await response.json();if(version!==refreshVersion)return;
       el('dashTotal').textContent=data.counts.total;el('dashPending').textContent=data.counts.pending;el('dashReviewed').textContent=data.counts.reviewed;el('dashRepaired').textContent=data.counts.repair_reported;
-      el('dashList').replaceChildren(...data.reports.map(card));el('dashStatus').textContent=data.reports.length?'Showing '+data.reports.length+' saved reports.':'No reports yet. Save a test report first.';
+      el('dashList').replaceChildren(...data.reports.map(card));el('dashStatus').textContent=data.reports.length?'Showing '+data.reports.length+' of '+data.counts[currentFilter==='all'?'total':currentFilter]+' matching reports.':'No reports match this status.';
     }catch(e){if(version===refreshVersion){el('dashList').replaceChildren();for(const id of ['dashTotal','dashPending','dashReviewed','dashRepaired'])el(id).textContent='—';el('dashStatus').textContent=e.message;}}
   }
   window.RoadDashboard={refresh};el('refreshReports').onclick=refresh;
+  document.querySelectorAll('.dashboard-filter').forEach(button=>button.onclick=()=>{
+    currentFilter=button.dataset.filter;
+    document.querySelectorAll('.dashboard-filter').forEach(x=>x.setAttribute('aria-pressed',String(x===button)));
+    el('dashFilterTitle').textContent=filterLabels[currentFilter];
+    el('dashList').replaceChildren();el('dashStatus').textContent='Loading reports…';refresh();
+  });
   window.addEventListener('hashchange',()=>{if(location.hash==='#dashboard')refresh();});
   refresh();
   const toggle=el('themeToggle');

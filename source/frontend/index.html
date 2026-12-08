@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoadSight | Intelligent Pothole Detection</title>
-<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <div class="shell">
@@ -91,15 +91,15 @@
     </section>
     <section id="dashboard" class="panel">
       <div class="panelhead"><div><div class="eyebrow">LOCAL REPORT HISTORY</div><h2>Reports dashboard</h2><p class="muted">Review observations saved on this Mac. Not a public or authenticated cloud admin interface.</p></div><button type="button" id="refreshReports" class="secondary">Refresh reports</button></div>
-      <div class="stats dashboard-stats" style="margin-top:16px"><article class="stat"><span>TOTAL REPORTS</span><strong id="dashTotal">—</strong></article><article class="stat"><span>PENDING</span><strong id="dashPending">—</strong></article><article class="stat"><span>REVIEWED</span><strong id="dashReviewed">—</strong></article><article class="stat"><span>REPAIR REPORTED</span><strong id="dashRepaired">—</strong></article></div>
+      <div class="stats dashboard-stats" style="margin-top:16px"><button type="button" class="stat dashboard-filter" data-filter="all" aria-pressed="true" aria-controls="dashList"><span>TOTAL REPORTS</span><strong id="dashTotal">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="pending" aria-pressed="false" aria-controls="dashList"><span>PENDING</span><strong id="dashPending">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="reviewed" aria-pressed="false" aria-controls="dashList"><span>REVIEWED</span><strong id="dashReviewed">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="repair_reported" aria-pressed="false" aria-controls="dashList"><span>REPAIR REPORTED</span><strong id="dashRepaired">—</strong><small>View reports ›</small></button></div>
       <p id="dashStatus" class="muted" role="status">Open this section or refresh to view reports.</p>
-      <div id="dashList"></div>
-      <p class="tiny muted">Latest 100 reports. A report may contain multiple or repeated detections. Map links share coordinates with OpenStreetMap only when opened. Repair status is manually recorded and is not confirmation by a road authority.</p>
+      <h3 id="dashFilterTitle">All reports</h3><div id="dashList"></div>
+      <p class="tiny muted">Latest 100 reports matching the selected status. A report may contain multiple or repeated detections. Map links share coordinates with OpenStreetMap only when opened. Repair status is manually recorded and is not confirmation by a road authority.</p>
     </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>
 </div>
 <script src="/static/app.js?v=4"></script>
 <script src="/static/reports.js?v=4"></script>
-<script src="/static/dashboard.js?v=4"></script>
+<script src="/static/dashboard.js?v=5"></script>
 </body></html>
