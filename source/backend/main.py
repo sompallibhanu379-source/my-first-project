@@ -1,10 +1,13 @@
 from pathlib import Path
 import os, csv, time, uuid, shutil
 import threading
+import re
+import asyncio
+from .upload_safety import UploadSafety, prune_outputs
 from typing import Optional
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -30,6 +33,7 @@ IMGSZ = int(os.getenv("IMAGE_SIZE", "640"))
 MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "40"))
 
 app = FastAPI(title="Intelligent Pothole Detection", version="1.0.0")
+app.add_middleware(UploadSafety, max_bytes=(MAX_MB+1)*1024*1024)
 app.include_router(reports_router)
 app.include_router(admin_router)
 app.mount("/static", StaticFiles(directory=str(BASE / "frontend")), name="static")
@@ -109,6 +113,7 @@ def status():
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
 
 async def read_upload(file: UploadFile, allowed: set[str]):
+    await run_in_threadpool(prune_outputs, OUTPUTS)
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, f"Unsupported file type: {suffix}")
@@ -118,14 +123,16 @@ async def read_upload(file: UploadFile, allowed: set[str]):
     return content, suffix
 
 @app.post("/api/detect/image")
-async def detect_image(file: UploadFile = File(...), confidence: float = CONF):
+async def detect_image(file: UploadFile = File(...), confidence: float = Query(default=CONF, ge=0.10, le=0.90)):
     content, suffix = await read_upload(file, {".jpg", ".jpeg", ".png", ".webp", ".bmp"})
+    from .upload_safety import check_image
+    check_image(content, 16_000_000)
     arr = np.frombuffer(content, np.uint8)
     image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     try:
-        annotated, detections, ms = run_detection(image, confidence)
-    except Exception as exc:
-        raise HTTPException(500, str(exc))
+        annotated, detections, ms = await run_in_threadpool(run_detection, image, confidence)
+    except Exception:
+        raise HTTPException(500, "Image inference failed.") from None
     out_name = f"{uuid.uuid4().hex}.jpg"
     out_path = OUTPUTS / out_name
     cv2.imwrite(str(out_path), annotated)
@@ -146,6 +153,8 @@ async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
     content, _ = await read_upload(file, {".jpg", ".jpeg", ".png"})
     if len(content) > 1024 * 1024:
         raise HTTPException(413, "Camera frame exceeds 1 MB.")
+    from .upload_safety import check_image
+    check_image(content, 640*640)
     image = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise HTTPException(400, "Invalid camera image.")
@@ -169,6 +178,9 @@ async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
 @app.post("/api/detect/video")
 async def detect_video(file: UploadFile = File(...), confidence: float = CONF):
     content, suffix = await read_upload(file, {".mp4", ".mov", ".avi", ".m4v"})
+    return await run_in_threadpool(process_video, content, suffix, confidence)
+
+def process_video(content, suffix, confidence):
     source = UPLOADS / f"{uuid.uuid4().hex}{suffix}"
     source.write_bytes(content)
     cap = cv2.VideoCapture(str(source))
@@ -178,9 +190,19 @@ async def detect_video(file: UploadFile = File(...), confidence: float = CONF):
     fps_in = cap.get(cv2.CAP_PROP_FPS) or 25
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if width < 1 or height < 1 or width*height > 1920*1080 or not np.isfinite(fps_in) or fps_in <= 0 or fps_in > 120:
+        cap.release()
+        source.unlink(missing_ok=True)
+        raise HTTPException(400, "Video must be at most 1920×1080 with a valid frame rate (up to 120 fps).")
     out_name = f"{uuid.uuid4().hex}.mp4"
     out_path = OUTPUTS / out_name
     writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps_in, (width, height))
+    if not writer.isOpened():
+        cap.release()
+        writer.release()
+        source.unlink(missing_ok=True)
+        out_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Could not initialize output video.")
     total_frames, total_dets, total_ms = 0, 0, 0.0
     try:
         while True:
@@ -194,6 +216,10 @@ async def detect_video(file: UploadFile = File(...), confidence: float = CONF):
             total_ms += ms
             if total_frames >= 1800:
                 break
+    except Exception:
+        writer.release()
+        out_path.unlink(missing_ok=True)
+        raise
     finally:
         cap.release()
         writer.release()
@@ -212,14 +238,14 @@ async def detect_video(file: UploadFile = File(...), confidence: float = CONF):
 
 @app.get("/api/output/{name}")
 def output_file(name: str):
-    path = OUTPUTS / Path(name).name
-    if not path.exists():
+    if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|mp4)",name):
         raise HTTPException(404, "Output not found.")
-    return FileResponse(path)
+    path = OUTPUTS / name
+    if not path.is_file() or time.time()-path.stat().st_mtime > 3600:
+        raise HTTPException(404, "Output not found.")
+    return FileResponse(path, headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 @app.get("/api/history")
 def history():
-    rows = []
-    for p in sorted(OUTPUTS.glob("*.jpg"), key=lambda p: p.stat().st_mtime, reverse=True)[:20]:
-        rows.append({"name": p.name, "url": f"/api/output/{p.name}"})
-    return {"items": rows}
+    # No cross-user enumeration of generated media.
+    raise HTTPException(404, "Output history is disabled.")

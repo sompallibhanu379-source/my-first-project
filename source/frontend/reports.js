@@ -5,7 +5,7 @@
   let saving = false, gpsVersion = 0, gpsPending = false;
   const cloudMode=document.documentElement.dataset.storage==='supabase';
   if(cloudMode){
-    const notice=el('storageNotice');notice.textContent='CLOUD STAGING: New reports, coordinates and evidence are sent to the configured Supabase project. Existing SQLite reports stay on this Mac. Do not save private evidence.';notice.classList.remove('hidden');
+    const notice=el('storageNotice');notice.textContent='Cloud storage connected · New reports, coordinates and evidence are sent to Supabase. Local SQLite reports stay on this Mac. Avoid private evidence.';notice.classList.remove('hidden');
     el('reportSave').textContent='Save report to cloud';
     el('reportConsent').parentElement.lastChild.textContent=' I reviewed the detection and location, have permission to upload evidence and agree to store this report and coordinates in the private Supabase project. Avoid identifiable people and number plates.';
     el('autoReportConsent').parentElement.lastChild.textContent=' While using the camera, I allow qualifying detections and device coordinates to be automatically uploaded to the configured Supabase project. I have permission to record the scene. Avoid people and number plates.';

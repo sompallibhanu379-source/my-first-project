@@ -1,11 +1,5 @@
-services:
-  - type: web
-    name: roadsight-pothole-detector
-    runtime: docker
-    plan: starter
-    healthCheckPath: /api/status
-    envVars:
-      - key: MODEL_PATH
-        value: models/pothole_best.pt
-      - key: MAX_UPLOAD_MB
-        value: "40"
+# Reference only; not a deploy-ready blueprint.
+# Do not deploy the localhost-only staging app publicly.
+# The earlier paid "starter" service was removed deliberately.
+# See docs/PUBLIC_DEPLOYMENT.md for blockers and free-only testing.
+services: []
