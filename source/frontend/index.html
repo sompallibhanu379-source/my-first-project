@@ -44,10 +44,12 @@
       </div>
     </section>
     <section id="live" class="panel">
-      <div class="panelhead"><div><div class="eyebrow">REAL-TIME INPUT</div><h2>Live camera</h2><p class="muted">Browser webcam frames are sent to the local inference API.</p></div><span class="tag">WEBCAM</span></div>
+      <div class="panelhead"><div><div class="eyebrow">REAL-TIME INPUT</div><h2>Live camera</h2><p class="muted">Sampled camera frames are analyzed by the trained pothole model.</p></div><span class="tag">WEBCAM</span></div>
       <div class="camera"><video id="camera" autoplay playsinline muted></video><img id="cameraResult" class="hidden" alt="Live annotated frame"><div id="cameraPlaceholder">Camera preview appears here</div></div>
       <div class="actions"><button class="primary" id="startCamera">Start camera</button><button class="secondary" id="stopCamera" disabled>Stop</button><span class="muted" id="cameraStatus">Camera is off</span></div>
-      <p class="tiny muted">Allow camera permission when your browser asks. Webcam requires localhost or HTTPS.</p>
+      <div style="margin-top:14px"><label for="liveConfidence">Confidence: <span id="liveConfidenceValue">0.25</span></label> <input type="range" id="liveConfidence" min="0.10" max="0.90" step="0.05" value="0.25"></div>
+      <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone or location is requested. The camera endpoint does not save frames to disk.</label></p>
+      <p class="tiny muted">Camera access requires localhost or HTTPS and browser permission. This is a sampled-frame demo, not a real-time driving warning. Test while stationary; never operate the app while driving.</p>
     </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>

@@ -1,11 +1,13 @@
 from pathlib import Path
 import os, csv, time, uuid, shutil
+import threading
 from typing import Optional
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from ultralytics import YOLO
 
 BASE = Path(__file__).resolve().parent.parent
@@ -15,7 +17,9 @@ MODELS = BASE / "models"
 for folder in (UPLOADS, OUTPUTS, MODELS):
     folder.mkdir(exist_ok=True)
 
-CUSTOM_MODEL = Path(os.getenv("MODEL_PATH", str(MODELS / "pothole_best.pt")))
+CUSTOM_MODEL = Path(os.getenv("MODEL_PATH", str(BASE.parent / "best.pt")))
+DEVICE = os.getenv("DETECTION_DEVICE", "cpu")
+_model_lock = threading.RLock()
 FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "yolov8n.pt")
 CONF = float(os.getenv("CONFIDENCE", "0.25"))
 IOU = float(os.getenv("IOU", "0.50"))
@@ -29,8 +33,14 @@ _model_path = None
 _is_custom = False
 
 def get_model():
+    with _model_lock:
+        return _get_model()
+
+def _get_model():
     global _model, _model_path, _is_custom
-    chosen = CUSTOM_MODEL if CUSTOM_MODEL.exists() else Path(FALLBACK_MODEL)
+    if not CUSTOM_MODEL.is_file():
+        raise RuntimeError("Trained pothole checkpoint not found. Set MODEL_PATH to best.pt.")
+    chosen = CUSTOM_MODEL
     chosen_s = str(chosen)
     if _model is None or _model_path != chosen_s:
         try:
@@ -49,7 +59,8 @@ def run_detection(image: np.ndarray, conf: Optional[float] = None):
         raise ValueError("The uploaded image could not be decoded.")
     model = get_model()
     t0 = time.perf_counter()
-    result = model.predict(source=image, imgsz=IMGSZ, conf=conf or CONF, iou=IOU, verbose=False)[0]
+    with _model_lock:
+        result = model.predict(source=image, imgsz=IMGSZ, conf=CONF if conf is None else conf, iou=IOU, device=DEVICE, verbose=False)[0]
     elapsed = (time.perf_counter() - t0) * 1000
     annotated = result.plot()
     h, w = image.shape[:2]
@@ -90,7 +101,7 @@ async def read_upload(file: UploadFile, allowed: set[str]):
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, f"Unsupported file type: {suffix}")
-    content = await file.read()
+    content = await file.read(MAX_MB * 1024 * 1024 + 1)
     if len(content) > MAX_MB * 1024 * 1024:
         raise HTTPException(413, f"File exceeds {MAX_MB} MB limit.")
     return content, suffix
@@ -119,10 +130,18 @@ async def detect_image(file: UploadFile = File(...), confidence: float = CONF):
 
 @app.post("/api/detect/frame")
 async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
+    if not 0.10 <= confidence <= 0.90:
+        raise HTTPException(400, "Confidence must be between 0.10 and 0.90.")
     content, _ = await read_upload(file, {".jpg", ".jpeg", ".png"})
+    if len(content) > 1024 * 1024:
+        raise HTTPException(413, "Camera frame exceeds 1 MB.")
     image = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise HTTPException(400, "Invalid camera image.")
+    if max(image.shape[:2]) > 640:
+        raise HTTPException(400, "Camera frame must be at most 640 pixels on its longest side.")
     try:
-        annotated, detections, ms = run_detection(image, confidence)
+        annotated, detections, ms = await run_in_threadpool(run_detection, image, confidence)
     except Exception as exc:
         raise HTTPException(500, str(exc))
     ok, buf = cv2.imencode(".jpg", annotated)

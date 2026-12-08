@@ -13,7 +13,111 @@ function showProgress(on){$('progress').classList.toggle('hidden',!on)}
 function displayDetections(dets){$('detectionList').innerHTML=dets.length?dets.map((d,i)=>`<div class="detrow"><span>#${i+1} ${d.class} · ${(d.confidence*100).toFixed(1)}% confidence</span><span>${d.visual_area_percent}% image area</span></div>`).join(''):'No objects detected at current confidence threshold.'}
 $('imageInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/image',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Detection failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultImage').src=j.image_url;$('resultImage').classList.remove('hidden');$('resultVideo').classList.add('hidden');$('count').textContent=j.count;$('latency').textContent=j.latency_ms+' ms';$('fps').textContent=j.fps;$('lastScan').textContent=new Date().toLocaleTimeString();displayDetections(j.detections);if(j.note){$('resultBadge').textContent='DEMO MODEL';$('resultBadge').classList.remove('green')}else{$('resultBadge').textContent='CUSTOM MODEL';$('resultBadge').classList.add('green')}}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
 $('videoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/video',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Video processing failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultVideo').src=j.video_url;$('resultVideo').classList.remove('hidden');$('resultImage').classList.add('hidden');$('count').textContent=j.detections_total;$('latency').textContent=j.avg_inference_ms+' ms/frame';$('fps').textContent=j.inference_fps;$('lastScan').textContent=new Date().toLocaleTimeString();$('detectionList').textContent=`Processed ${j.frames_processed} frames. Total frame-level detections: ${j.detections_total}.`;$('resultBadge').textContent=j.model_type==='custom'?'CUSTOM MODEL':'DEMO MODEL'}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
-$('startCamera').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});$('camera').srcObject=stream;$('camera').classList.remove('hidden');$('cameraPlaceholder').classList.add('hidden');$('startCamera').disabled=true;$('stopCamera').disabled=false;$('cameraStatus').textContent='Camera active';cameraTimer=setInterval(sendFrame,1200)}catch(e){alert('Camera permission/device error: '+e.message)}};
-async function sendFrame(){if(!stream||busy)return;const v=$('camera');if(v.videoWidth===0)return;busy=true;try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.75));const fd=new FormData();fd.append('file',blob,'webcam.jpg');const r=await fetch('/api/detect/frame',{method:'POST',body:fd});const j=await r.json();if(r.ok){$('cameraResult').src='data:image/jpeg;base64,'+j.image_base64;$('cameraResult').classList.remove('hidden');$('cameraStatus').textContent=`${j.count} detections · ${j.latency_ms} ms`}}catch(e){$('cameraStatus').textContent='Frame processing error'}finally{busy=false}}
-$('stopCamera').onclick=()=>{if(cameraTimer)clearInterval(cameraTimer);cameraTimer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null;$('cameraResult').classList.add('hidden');$('camera').classList.add('hidden');$('cameraPlaceholder').classList.remove('hidden');$('startCamera').disabled=false;$('stopCamera').disabled=true;$('cameraStatus').textContent='Camera is off'};
-
+// Live camera: one sampled request at a time, no microphone, explicit consent.
+let cameraGeneration = 0;
+let frameRequest = null;
+function stopCamera(message = 'Camera is off') {
+  cameraGeneration++;
+  clearTimeout(cameraTimer);
+  cameraTimer = null;
+  if (frameRequest) frameRequest.abort();
+  frameRequest = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('camera').srcObject = null;
+  $('cameraResult').removeAttribute('src');
+  $('cameraResult').classList.add('hidden');
+  $('camera').classList.add('hidden');
+  $('cameraPlaceholder').classList.remove('hidden');
+  $('startCamera').disabled = false;
+  $('stopCamera').disabled = true;
+  $('cameraStatus').textContent = message;
+}
+$('startCamera').onclick = async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    $('cameraStatus').textContent = 'Camera requires HTTPS or localhost.';
+    return;
+  }
+  if (!$('cameraConsent').checked) {
+    $('cameraStatus').textContent = 'Please read and accept the camera notice first.';
+    return;
+  }
+  const generation = ++cameraGeneration;
+  $('startCamera').disabled = true;
+  $('stopCamera').disabled = false;
+  $('cameraStatus').textContent = 'Requesting camera permission...';
+  try {
+    const media = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: {ideal: 'environment'}, width: {ideal: 640}, height: {ideal: 480}},
+      audio: false
+    });
+    if (generation !== cameraGeneration) {
+      media.getTracks().forEach(t => t.stop());
+      return;
+    }
+    stream = media;
+    const video = $('camera');
+    video.srcObject = media;
+    video.classList.remove('hidden');
+    video.style.transform = 'none';
+    $('cameraPlaceholder').classList.add('hidden');
+    await video.play();
+    if (generation !== cameraGeneration) return;
+    $('cameraStatus').textContent = 'Camera active — sampling frames';
+    media.getVideoTracks().forEach(t => t.addEventListener('ended', () => {
+      if (generation === cameraGeneration) stopCamera('Camera disconnected.');
+    }));
+    sendFrame(generation);
+  } catch (error) {
+    if (generation === cameraGeneration) stopCamera('Camera unavailable: ' + error.message);
+  }
+};
+async function sendFrame(generation) {
+  if (!stream || generation !== cameraGeneration) return;
+  const video = $('camera');
+  try {
+    if (video.videoWidth && video.videoHeight) {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .72));
+      if (!blob || generation !== cameraGeneration) return;
+      const fd = new FormData();
+      fd.append('file', blob, 'camera.jpg');
+      const controller = new AbortController();
+      frameRequest = controller;
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      try {
+        const response = await fetch('/api/detect/frame?confidence=' + encodeURIComponent($('liveConfidence').value), {
+          method: 'POST', body: fd, signal: controller.signal
+        });
+        const data = await response.json();
+        if (generation !== cameraGeneration) return;
+        if (!response.ok) throw new Error(data.detail || 'Inference failed');
+        if (data.model_type !== 'custom') throw new Error('Custom pothole model required');
+        $('cameraResult').src = 'data:image/jpeg;base64,' + data.image_base64;
+        $('cameraResult').classList.remove('hidden');
+        $('cameraStatus').textContent = data.count + ' detections in sampled frame · ' + data.latency_ms + ' ms inference';
+      } finally {
+        clearTimeout(timeout);
+        if (frameRequest === controller) frameRequest = null;
+      }
+    }
+  } catch (error) {
+    if (generation === cameraGeneration) {
+      $('cameraResult').classList.add('hidden');
+      $('cameraStatus').textContent = 'Frame processing failed; retrying. ' + error.message;
+    }
+  } finally {
+    if (stream && generation === cameraGeneration) cameraTimer = setTimeout(() => sendFrame(generation), 1000);
+  }
+}
+$('liveConfidence').oninput = () => {
+  $('liveConfidenceValue').textContent = Number($('liveConfidence').value).toFixed(2);
+};
+$('stopCamera').onclick = () => stopCamera();
+$('cameraConsent').onchange = () => { if (!$('cameraConsent').checked) stopCamera(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && stream) stopCamera('Camera stopped when page was hidden.'); });
+window.addEventListener('pagehide', () => stopCamera());
