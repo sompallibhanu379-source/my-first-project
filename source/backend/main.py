@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from ultralytics import YOLO
 from .reports import router as reports_router
+from .admin import router as admin_router
 from .cloud_reports import cloud_enabled, CloudError
 
 BASE = Path(__file__).resolve().parent.parent
@@ -30,6 +31,7 @@ MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "40"))
 
 app = FastAPI(title="Intelligent Pothole Detection", version="1.0.0")
 app.include_router(reports_router)
+app.include_router(admin_router)
 app.mount("/static", StaticFiles(directory=str(BASE / "frontend")), name="static")
 _model = None
 _model_path = None

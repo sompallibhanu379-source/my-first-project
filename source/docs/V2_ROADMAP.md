@@ -47,3 +47,7 @@ No production deployment or cloud database changes are made by this branch.
 ## Phase 5: optional cloud staging adapter
 
 See [cloud staging setup](CLOUD_STAGING.md). The SQLite default is unchanged. Cloud schema and integration are prepared but not provisioned or runtime verified. Public hosting and authenticated multi-user access remain separate work.
+
+## Phase 6: local administrator access and private location plot
+
+Password-protected dashboard API (list, evidence, review, delete). One-hour in-memory session, HTTP-only Strict SameSite cookie, local origin checks, bounded login attempts. Report submission remains available to local users. Set ROADSIGHT_ADMIN_PASSWORD to a private password of at least 12 characters in the same terminal before startup; do not commit it. The map is a north-up coordinate plot of up to 100 matching records, with selectable markers and explicit external street-map links; it does not load street tiles or share coordinates automatically. This is a localhost staging implementation, not public multi-user authentication. Restart clears sessions; production deployment needs HTTPS, hardened access control, rate limits, output privacy and retention review. Cloud reads were confirmed by owner; cloud report writes and automatic live reporting remain unverified.

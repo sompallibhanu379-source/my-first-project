@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 from PIL import Image, UnidentifiedImageError
 from . import cloud_reports
+from .admin import require_admin
 
 router = APIRouter()
 DB_PATH = Path(__file__).resolve().parent.parent / "reports_private" / "reports.sqlite3"
@@ -121,7 +122,7 @@ async def create_report(request: Request):
     return {"id": report_id, "status": "pending"}
 
 
-# Local dashboard API. Explicit local-only mode; not an authentication system.
+# Local dashboard API. Requires a local administrator session.
 from fastapi.responses import Response
 
 def require_dashboard(request: Request, write: bool = False):
@@ -134,6 +135,7 @@ def require_dashboard(request: Request, write: bool = False):
         raise HTTPException(403, "Use the local dashboard.")
     if write and request.headers.get("origin") not in {"http://"+host for host in allowed}:
         raise HTTPException(403, "Use the local dashboard.")
+    require_admin(request)
 
 def list_reports(db_path: Path = DB_PATH, filter_status: Literal['all','pending','reviewed','repair_reported'] = 'all'):
     empty = {"total":0,"pending":0,"reviewed":0,"repair_reported":0}

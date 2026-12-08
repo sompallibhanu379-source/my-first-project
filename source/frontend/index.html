@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoadSight | Intelligent Pothole Detection</title>
-<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
 <div class="shell">
@@ -91,16 +91,20 @@
       </form>
     </section>
     <section id="dashboard" class="panel">
-      <div class="panelhead"><div><div class="eyebrow">LOCAL REPORT HISTORY</div><h2>Reports dashboard</h2><p class="muted">Review observations saved on this Mac. Not a public or authenticated cloud admin interface.</p></div><button type="button" id="refreshReports" class="secondary">Refresh reports</button></div>
+      <div class="panelhead"><div><div class="eyebrow">LOCAL REPORT HISTORY</div><h2>Reports dashboard</h2><p class="muted">Private administrator dashboard. Sign in to review saved observations.</p></div><div class="actions"><button type="button" id="refreshReports" class="secondary hidden">Refresh reports</button><button type="button" id="adminLogout" class="secondary hidden">Sign out</button></div></div>
+      <form id="adminLogin" class="stat"><h3>Administrator sign in</h3><p class="muted">Enter the private password configured when starting the local server.</p><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" maxlength="256" required><button type="submit" class="primary">Sign in</button></form><p id="adminStatus" class="muted" role="status"></p>
+      <div id="adminContent" class="hidden">
       <div class="stats dashboard-stats" style="margin-top:16px"><button type="button" class="stat dashboard-filter" data-filter="all" aria-pressed="true" aria-controls="dashList"><span>TOTAL REPORTS</span><strong id="dashTotal">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="pending" aria-pressed="false" aria-controls="dashList"><span>PENDING</span><strong id="dashPending">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="reviewed" aria-pressed="false" aria-controls="dashList"><span>REVIEWED</span><strong id="dashReviewed">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="repair_reported" aria-pressed="false" aria-controls="dashList"><span>REPAIR REPORTED</span><strong id="dashRepaired">—</strong><small>View reports ›</small></button></div>
       <p id="dashStatus" class="muted" role="status">Open this section or refresh to view reports.</p>
-      <h3 id="dashFilterTitle">All reports</h3><div id="dashList"></div>
+      <h3>Report locations</h3><p class="muted">Private coordinate plot of the selected reports, without external map tiles. Select a marker to inspect a report. Locations are approximate observations.</p><div id="reportPlot" class="report-plot"></div><p id="plotStatus" class="muted" role="status"></p><div id="plotDetail"></div><h3 id="dashFilterTitle">All reports</h3><div id="dashList"></div>
       <p class="tiny muted">Latest 100 reports matching the selected status. A report may contain multiple or repeated detections. Map links share coordinates with OpenStreetMap only when opened. Repair status is manually recorded and is not confirmation by a road authority.</p>
+      </div>
     </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>
 </div>
 <script src="/static/app.js?v=4"></script>
 <script src="/static/reports.js?v=6"></script>
-<script src="/static/dashboard.js?v=6"></script>
+<script src="/static/report_plot.js?v=7"></script>
+<script src="/static/dashboard.js?v=7"></script>
 </body></html>
