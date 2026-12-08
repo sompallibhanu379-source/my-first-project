@@ -22,6 +22,9 @@ limits = {}
 def enabled():
     return os.getenv("ROADSIGHT_PILOT") == "1"
 
+def public_access():
+    return enabled() and os.getenv("ROADSIGHT_PUBLIC_ACCESS") == "1"
+
 def host():
     return os.getenv("ROADSIGHT_PUBLIC_HOST") or os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
 
@@ -32,7 +35,7 @@ def validate_settings():
         raise RuntimeError("Configure the exact Render HTTPS hostname.")
     invite = os.getenv("ROADSIGHT_INVITE_PASSWORD", "")
     admin = os.getenv("ROADSIGHT_ADMIN_PASSWORD", "")
-    if min(len(invite), len(admin)) < 16 or max(len(invite), len(admin)) > 128 or invite == admin:
+    if not 16 <= len(admin) <= 128 or (not public_access() and (not 16 <= len(invite) <= 128 or invite == admin)):
         raise RuntimeError("Pilot needs distinct invite and admin passwords (16–128 characters).")
     if os.getenv("ROADSIGHT_REPORT_STORAGE") != "supabase" or not os.getenv("ROADSIGHT_SUPABASE_SECRET_KEY","").startswith("sb_secret_"):
         raise RuntimeError("Pilot requires server-side Supabase configuration.")
@@ -100,7 +103,7 @@ class PilotAccess(BaseHTTPMiddleware):
         if request.headers.get("host")!=host():
             return JSONResponse({"detail":"Incorrect pilot hostname."},status_code=403)
         now=time.monotonic()
-        if not authenticated(request):
+        if not public_access() and not authenticated(request):
             # The invite credential is deliberately separate from administrator access.
             return JSONResponse({"detail":"Enter the RoadSight invitation credentials."},status_code=401,
                 headers={"WWW-Authenticate":'Basic realm="RoadSight pilot", charset="UTF-8"',"Cache-Control":"no-store"})
@@ -115,6 +118,8 @@ class PilotAccess(BaseHTTPMiddleware):
             sweep(now)
             if cookie not in sessions:
                 if path=="/" and request.method=="GET":
+                    if public_access() and not allowance(("global","new_session"),40,60,now):
+                        return JSONResponse({"detail":"Too many new visitors. Try again shortly."},status_code=429,headers={"Retry-After":"60"})
                     if len(sessions)>=128:
                         return JSONResponse({"detail":"Pilot capacity reached."},status_code=503)
                     cookie=secrets.token_urlsafe(32)
@@ -130,6 +135,17 @@ class PilotAccess(BaseHTTPMiddleware):
                     kind,per,total,period="upload",4,12,60
                 elif path=="/api/reports" and request.method=="POST":
                     kind,per,total,period="report",20,60,3600
+                if public_access():
+                    if kind=="report":
+                        per,total=5,20
+                        if not allowance(("global","report_day"),80,86400,now):
+                            return JSONResponse({"detail":"Daily pilot report limit reached. Try again tomorrow."},status_code=429,headers={"Retry-After":"86400"})
+                    elif kind=="upload":
+                        per,total=3,8
+                    elif kind=="frame":
+                        per,total=40,90
+                    if path.startswith("/api/admin/") or (path.startswith("/api/reports") and not (path=="/api/reports" and request.method=="POST")):
+                        kind,per,total,period="dashboard",60,180,60
                 if not allowance((cookie,kind),per,period,now) or not allowance(("global",kind),total,period,now):
                     return JSONResponse({"detail":"Pilot usage limit reached. Retry later."},status_code=429,
                         headers={"Retry-After":str(period)})

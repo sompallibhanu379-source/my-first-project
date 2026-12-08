@@ -4,6 +4,7 @@
   let upload = null, live = null, draft = null, location = null, draftVersion = 0;
   let saving = false, gpsVersion = 0, gpsPending = false;
   const cloudMode=document.documentElement.dataset.storage==='supabase';
+  if(document.documentElement.dataset.pilot==='1')el('pilotUsage').classList.remove('hidden');
   if(cloudMode){
     const notice=el('storageNotice');notice.textContent='Cloud storage selected · New reports, coordinates and evidence are sent to Supabase. Avoid private evidence.';notice.classList.remove('hidden');
     el('reportSave').textContent='Save report to cloud';
@@ -47,8 +48,8 @@
   function candidate(type, data, capturedAt) {
     const count = type === 'video' ? data.detections_total : data.count;
     if (!eligible(data, count)) return null;
-    return {type, count, confidence:score(data), detected_at:capturedAt||new Date().toISOString(),
-      evidence: type === 'live' ? 'data:image/jpeg;base64,' + data.image_base64 : null,
+    return {type, count, confidence:score(data), report_token:data.report_token??null, detected_at:capturedAt||new Date().toISOString(),
+      evidence: type === 'live' ? 'data:image/jpeg;base64,' + data.image_base64 : (data.report_evidence?'data:image/jpeg;base64,'+data.report_evidence:null),
       imageUrl:type === 'image' ? data.image_url : null};
   }
   window.RoadReports = {
@@ -72,7 +73,7 @@
       if(!active())return;
       const {latitude,longitude,accuracy}=pos;
       if(![latitude,longitude,accuracy,pos.timestamp].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||accuracy>200||Math.abs(pos.timestamp-Date.now())>30000||Math.abs(pos.timestamp-Date.parse(item.detected_at))>30000)throw Error('Location too imprecise or stale; use a manual report.');
-      const body={submission_id:crypto.randomUUID(),source:'live',detection_count:item.count,max_confidence:item.confidence,
+      const body={submission_id:crypto.randomUUID(),report_token:item.report_token,source:'live',detection_count:item.count,max_confidence:item.confidence,
         detected_at:item.detected_at,latitude,longitude,location_source:'device',accuracy_m:accuracy,
         location_captured_at:new Date(pos.timestamp).toISOString(),notes:'Automatic live observation; unverified device location.',consent:true,
         evidence_jpeg:item.evidence.split(',')[1]};
@@ -121,7 +122,7 @@
     status('Preparing report evidence...');
     goToReport();
     try {
-      const evidence = item.type === 'image' ? await jpegFromImage(item.imageUrl) : item.evidence;
+      const evidence = item.evidence || (item.type === 'image' ? await jpegFromImage(item.imageUrl) : null);
       if (version !== draftVersion) return;
       draft = {...item,evidence,submission_id:crypto.randomUUID()};
       el('reportSummary').textContent = item.type + ' · ' + item.count + (item.type==='video'?' frame-level detections':' detections') + (item.confidence===null?'':' · max confidence '+(item.confidence*100).toFixed(1)+'%');
@@ -176,7 +177,7 @@
     if(!draft || saving || gpsPending || !el('reportForm').reportValidity())return;
     const lat=el('reportLat').valueAsNumber, lon=el('reportLon').valueAsNumber;
     if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){status('Invalid coordinates.');return;}
-    const body={submission_id:draft.submission_id,source:draft.type,detection_count:draft.count,max_confidence:draft.confidence,
+    const body={submission_id:draft.submission_id,report_token:draft.report_token,source:draft.type,detection_count:draft.count,max_confidence:draft.confidence,
       detected_at:draft.detected_at,latitude:lat,longitude:lon,
       location_source:location?'device':'manual',accuracy_m:location?.accuracy??null,
       location_captured_at:location?new Date(location.timestamp).toISOString():null,

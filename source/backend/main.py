@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from .reports import router as reports_router
 from .admin import router as admin_router
 from .cloud_reports import cloud_enabled, CloudError
-from . import pilot
+from . import pilot, report_proof
 
 BASE = Path(__file__).resolve().parent.parent
 UPLOADS = BASE / "uploads"
@@ -108,7 +108,7 @@ def home():
         raise HTTPException(503, str(exc))
     if pilot.enabled():
         page=page.replace('data-theme="light"','data-theme="light" data-pilot="1"')
-        page=page.replace('Max 40 MB','Max 10 MB').replace('Up to 1,800 frames','Up to 60 sampled frames').replace('Local inference server','Hosted pilot').replace('LOCAL PROTOTYPE','INVITED PILOT').replace('LOCAL REPORT HISTORY','PRIVATE REPORT HISTORY').replace('configured when starting the local server','configured by the website owner')
+        page=page.replace('Max 40 MB','Max 10 MB').replace('Up to 1,800 frames','Up to 60 sampled frames').replace('Local inference server','Hosted pilot').replace('LOCAL PROTOTYPE','PUBLIC PILOT' if pilot.public_access() else 'INVITED PILOT').replace('LOCAL REPORT HISTORY','PRIVATE REPORT HISTORY').replace('configured when starting the local server','configured by the website owner')
     return page
 
 @app.get('/healthz')
@@ -155,7 +155,18 @@ async def detect_image(request: Request, file: UploadFile = File(...), confidenc
     if not cv2.imwrite(str(out_path), annotated):
         raise HTTPException(500, 'Could not save result image.')
     pilot.register_output(request,out_name)
+    report_fields={}
+    if pilot.public_access() and detections:
+        import base64
+        height,width=annotated.shape[:2]
+        scale=min(1,640/max(height,width))
+        small=cv2.resize(annotated,(max(1,round(width*scale)),max(1,round(height*scale))))
+        ok,buf=cv2.imencode(".jpg",small,[cv2.IMWRITE_JPEG_QUALITY,80])
+        if not ok: raise HTTPException(500,"Could not prepare report evidence.")
+        evidence=base64.b64encode(buf).decode("ascii")
+        report_fields={"report_evidence":evidence,"report_token":report_proof.issue(request,"image",len(detections),max(x["confidence"] for x in detections),evidence)}
     return {
+        **report_fields,
         "image_url": f"/api/output/{out_name}",
         "detections": detections,
         "count": len(detections),
@@ -166,7 +177,7 @@ async def detect_image(request: Request, file: UploadFile = File(...), confidenc
     }
 
 @app.post("/api/detect/frame")
-async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
+async def detect_frame(request: Request, file: UploadFile = File(...), confidence: float = CONF):
     if not 0.10 <= confidence <= 0.90:
         raise HTTPException(400, "Confidence must be between 0.10 and 0.90.")
     content, _ = await read_upload(file, {".jpg", ".jpeg", ".png"})
@@ -187,8 +198,11 @@ async def detect_frame(file: UploadFile = File(...), confidence: float = CONF):
     if not ok:
         raise HTTPException(500, "Could not encode result frame.")
     import base64
+    evidence=base64.b64encode(buf).decode("ascii")
+    token=report_proof.issue(request,"live",len(detections),max((x["confidence"] for x in detections),default=None),evidence)
     return {
-        "image_base64": base64.b64encode(buf).decode("ascii"),
+        "report_token": token,
+        "image_base64": evidence,
         "detections": detections, "count": len(detections),
         "latency_ms": round(ms, 2),
         "model_type": "custom" if is_custom_model() else "generic_demo"
@@ -199,6 +213,7 @@ async def detect_video(request: Request, file: UploadFile = File(...), confidenc
     content, suffix = await read_upload(file, {".mp4", ".mov", ".avi", ".m4v"})
     result=await run_in_threadpool(process_video, content, suffix, confidence)
     pilot.register_output(request,result['video_url'].rsplit('/',1)[-1])
+    result['report_token']=report_proof.issue(request,'video',result['detections_total'],None)
     return result
 
 def process_video(content, suffix, confidence):

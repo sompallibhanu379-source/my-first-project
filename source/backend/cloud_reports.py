@@ -87,7 +87,7 @@ def compress_evidence(evidence):
     raise ValueError("Evidence could not be compressed under 100 KiB.")
 
 def save_report(report, evidence):
-    row=report.model_dump(mode="json",exclude={"submission_id","consent","evidence_jpeg"})
+    row=report.model_dump(mode="json",exclude={"submission_id","consent","evidence_jpeg","report_token"})
     row.update(id=str(report.submission_id),evidence_b64=compress_evidence(evidence))
     call("POST",{"on_conflict":"id"},row,"resolution=ignore-duplicates,return=minimal")
     return row["id"]

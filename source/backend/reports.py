@@ -13,13 +13,14 @@ from pydantic import BaseModel, Field, ValidationError
 from PIL import Image, UnidentifiedImageError
 from . import cloud_reports
 from .admin import require_admin
-from . import pilot
+from . import pilot, report_proof
 
 router = APIRouter()
 DB_PATH = Path(__file__).resolve().parent.parent / "reports_private" / "reports.sqlite3"
 
 class Report(BaseModel):
     submission_id: uuid.UUID
+    report_token: str | None = Field(default=None, max_length=2048)
     source: Literal["image", "video", "live"]
     detection_count: int = Field(ge=1, le=1000000)
     max_confidence: float | None = Field(default=None, ge=0, le=1)
@@ -115,6 +116,7 @@ async def create_report(request: Request):
     except ValidationError:
         raise HTTPException(422, "Invalid report fields or missing consent.")
     from starlette.concurrency import run_in_threadpool
+    token = report_proof.reserve(request,report)
     try:
         report_id = await run_in_threadpool(store_selected, report)
     except ValueError as exc:
@@ -123,6 +125,8 @@ async def create_report(request: Request):
         raise HTTPException(503, str(exc))
     except (sqlite3.Error, OSError):
         raise HTTPException(500, "Could not write the local report database.")
+    finally:
+        report_proof.finish(token)
     return {"id": report_id, "status": "pending"}
 
 

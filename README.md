@@ -6,7 +6,7 @@ RoadSight is an academic road-condition intelligence prototype built with a trai
 
 | Version | Link | Access |
 | --- | --- | --- |
-| RoadSight V2 hosted pilot | [Open RoadSight V2](https://roadsight-v2-pilot.onrender.com) | Invitation required |
+| RoadSight V2 hosted pilot | [Open RoadSight V2](https://roadsight-v2-pilot.onrender.com) | Public access (no visitor login) |
 | Original faculty submission (V1) | [Open original Streamlit demo](https://bhanu-pothole-detection.streamlit.app) | Original access unchanged |
 
 This branch (`v2-road-monitoring`) contains V2. The original `main` branch and its faculty submission remain unchanged.
@@ -23,16 +23,16 @@ This branch (`v2-road-monitoring`) contains V2. The original `main` branch and i
 
 ## Access and multiple visitors
 
-Open the V2 link directly in a browser. The visitor username is `roadsight`; obtain the shared invitation password privately from the project owner. Multiple invited visitors may use separate browser sessions. There is no individual visitor registration or permanent user account system. The administrator must also enter a separate private password to view all reports, change statuses or delete reports. Never publish or share the administrator password, Supabase secret key or invitation password in GitHub.
+Open the V2 link directly in a browser. Visitors do not need an account or password in public mode. Multiple visitors may use separate browser sessions. There is no individual visitor registration or permanent user account system. The administrator must also enter a separate private password to view all reports, change statuses or delete reports. Never publish or share the administrator password or Supabase secret key in GitHub. An optional private-mode invitation credential must also remain private.
 
-Hosted visitor sessions expire after one hour or a server restart; reload the homepage to renew. Temporary media are scoped to the originating visitor session. Shared credentials are appropriate only for this small invited pilot, not anonymous production access.
+Hosted visitor sessions expire after one hour or a server restart; reload the homepage to renew. Temporary media are scoped to the originating visitor session. Public access is a limited educational pilot, not a production-scale service.
 
 ## Architecture
 
 ```text
 Browser (image / video / live camera + optional location)
       |
-HTTPS / invitation gate
+HTTPS / anonymous browser session
       |
 FastAPI + ONNX Runtime + trained YOLOv8n
       |
@@ -96,3 +96,7 @@ This is an educational prototype, not a driving safety system or official road-i
 - [Streamlit](https://streamlit.io/): web application framework and hosting.
 
 The applicable model and dependency licenses must be respected. Before public redistribution, confirm dataset and checkpoint redistribution rights, and provide the applicable license notices and corresponding source as required. No new license for the author's original source is declared by this README.
+
+## Public pilot safeguards
+
+Public mode is explicitly enabled by `ROADSIGHT_PUBLIC_ACCESS=1`. The separate administrator password is retained. Reports must include a server-issued detection proof bound to the visitor session, result counts, confidence and image evidence; each proof expires in 15 minutes and cannot be reused for a different submission ID. Limits include five report attempts per session per hour, 20 globally per hour and 80 globally per rolling quota window (24 hours). Existing database capacity limits remain. These process-local controls reset at restart and reduce spam, but do not prove location or prevent all bots or denial of service. Public mode remains experimental; no paid service is authorized.
