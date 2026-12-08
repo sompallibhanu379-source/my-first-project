@@ -3,6 +3,12 @@
   const el = id => document.getElementById(id);
   let upload = null, live = null, draft = null, location = null, draftVersion = 0;
   let saving = false;
+  let autoGeneration=0, autoBusy=false, positives=0, negatives=0, episode=false, lastAttempt=0;
+  const autoStatus = msg => { el('autoReportStatus').textContent=msg; };
+  function stopAuto(){ autoGeneration++; el('autoReportConsent').checked=false; positives=0; negatives=0; episode=false; autoStatus('Automatic saving is off.'); }
+  el('autoReportConsent').onchange=()=>{ if(!el('autoReportConsent').checked){stopAuto();return;} autoGeneration++; positives=0;negatives=0;episode=false;autoStatus('Enabled. Waiting for qualifying live detections.'); };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto();});
+  window.addEventListener('pagehide',stopAuto);
   const status = msg => { el('reportStatus').textContent = msg; };
   const eligible = (data, count) => data?.model_type === 'custom' && Number.isInteger(count) && count > 0;
   const score = data => {
@@ -19,8 +25,38 @@
   window.RoadReports = {
     resetUpload() { upload = null; el('reportUpload').disabled = true; },
     setUpload(type,data) { upload = candidate(type,data); el('reportUpload').disabled = !upload; },
-    setLive(data) { live = data ? candidate('live',data) : null; el('reportLive').disabled = !live; }
+    setLive(data) { live = data ? candidate('live',data) : null; el('reportLive').disabled = !live; if(data) maybeAuto(live,data); else { positives=0; negatives=0; } },
+    stopAuto
   };
+  async function maybeAuto(item,data) {
+    if(!el('autoReportConsent').checked || document.hidden || !stream) return;
+    if(data.count===0){ positives=0; if(++negatives>=3)episode=false; return; }
+    negatives=0;
+    if(!item || item.confidence===null || item.confidence<.5){positives=0;return;}
+    if(++positives<3 || episode || autoBusy || Date.now()-lastAttempt<30000) return;
+    episode=true; autoBusy=true; lastAttempt=Date.now();
+    const gen=autoGeneration;
+    const active=()=>gen===autoGeneration&&el('autoReportConsent').checked&&!document.hidden&&!!stream;
+    autoStatus('Detection found. Requesting fresh device location...');
+    try {
+      if(!window.isSecureContext || !navigator.geolocation)throw Error('Location unavailable in this browser.');
+      const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:10000}));
+      if(!active())return;
+      const {latitude,longitude,accuracy}=pos.coords;
+      if(![latitude,longitude,accuracy,pos.timestamp].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||accuracy>200||Math.abs(pos.timestamp-Date.now())>30000||Math.abs(pos.timestamp-Date.parse(item.detected_at))>30000)throw Error('Location too imprecise or stale; use a manual report.');
+      const body={submission_id:crypto.randomUUID(),source:'live',detection_count:item.count,max_confidence:item.confidence,
+        detected_at:item.detected_at,latitude,longitude,location_source:'device',accuracy_m:accuracy,
+        location_captured_at:new Date(pos.timestamp).toISOString(),notes:'Automatic live observation; unverified device location.',consent:true,
+        evidence_jpeg:item.evidence.split(',')[1]};
+      if(!active())return;
+      const response=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const saved=await response.json();
+      if(!response.ok)throw Error(typeof saved.detail==='string'?saved.detail:'Save rejected.');
+      if(active())autoStatus('Saved automatically · '+saved.id+' · pending review.');
+      window.RoadDashboard?.refresh();
+    }catch(error){if(active())autoStatus('Not saved: '+(error.message||'Location denied or unavailable.')+' Show a clear scene before trying again.');}
+    finally{autoBusy=false;}
+  }
   function clearDraft() {
     draftVersion++;
     draft = null; location = null;
@@ -95,7 +131,8 @@
       const data=await response.json();
       if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Report rejected. Check fields.');
       clearDraft();
-      status('Saved locally. Report ID: '+data.id+' · Status: pending review.');
+      status('Saved locally. Report ID: '+data.id+' · Status: pending review. View Reports dashboard.');
+      window.RoadDashboard?.refresh();
     }catch(error){status('Could not save report: '+error.message);}
     finally{saving=false;controls.forEach(x=>x.disabled=false);}
   };

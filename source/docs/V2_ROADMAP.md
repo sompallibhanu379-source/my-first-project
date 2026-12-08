@@ -32,10 +32,14 @@ Create an explicit draft from a positive custom-model image, video or live frame
 
     ROADSIGHT_LOCAL_REPORTS=1 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
-No automated/browser runtime test has yet been completed for this phase. Use non-sensitive test evidence and fictional or public road coordinates. A private database and authenticated admin interface, duplicate review, retention and export remain upcoming.
+Initial manual image report save confirmed by HTTP 201 in project owner's screenshot. Use non-sensitive test evidence and fictional or public road coordinates. A private database and authenticated admin interface, duplicate review, retention and export remain upcoming.
+
+## Phase 4: local dashboard and automatic reporting
+
+Dashboard lists the latest 100 SQLite reports, aggregate status counts, evidence on demand, explicit OpenStreetMap links, manual review/repair status and confirmed deletion. Existing database schema is preserved. Local-only and opt-in; not a production authentication system. Automatic live reports are off by default, require explicit consent, three consecutive positive samples with max confidence >= 0.50, fresh device position within 200 m accuracy, a 30-second attempt cooldown, and three clear frames before another episode. Stops on camera stop or page hide; already-submitted requests may finish. No uploaded-video geolocation or unique pothole tracking. Light monochrome default with dark toggle. Test using non-sensitive evidence. Runtime tests pending.
 
 ## Upcoming phases
-4. Admin: authentication/authorization, map and counts, report review and repair statuses.
+4. Cloud database and authenticated admin, interactive map, retention, abuse controls and privacy review.
 5. HTTPS staging deployment and real mobile tests, followed by release review.
 
 No production deployment or cloud database changes are made by this branch.

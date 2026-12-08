@@ -18,6 +18,7 @@ let cameraGeneration = 0;
 let frameRequest = null;
 function stopCamera(message = 'Camera is off') {
   cameraGeneration++;
+  window.RoadReports?.stopAuto();
   window.RoadReports?.setLive(null);
   clearTimeout(cameraTimer);
   cameraTimer = null;

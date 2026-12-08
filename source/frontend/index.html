@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoadSight | Intelligent Pothole Detection</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <div class="shell">
@@ -15,10 +15,11 @@
     <a class="nav" href="#live">◉ <span>Live camera</span></a>
     <a class="nav" href="#gps">⌖ <span>Location</span></a>
     <a class="nav" href="#reports">▤ <span>Reports</span></a>
+    <a class="nav" href="#dashboard" title="Saved reports">▥ <span>Dashboard</span></a>
     <div class="sidebottom"><div class="statusdot"></div><span>Local inference server</span></div>
   </aside>
   <main class="main">
-    <header><div><div class="eyebrow">COMPUTER VISION / AIC304A</div><h1>Road condition intelligence</h1><p class="muted">YOLOv8n-based pothole localisation prototype</p></div><div class="serverpill"><i></i><span id="serverStatus">Checking model…</span></div></header>
+    <header><div><div class="eyebrow">COMPUTER VISION / AIC304A</div><h1>Road condition intelligence</h1><p class="muted">YOLOv8n-based pothole localisation prototype</p></div><div class="header-tools"><div class="serverpill"><i></i><span id="serverStatus">Checking model…</span></div><button type="button" class="secondary" id="themeToggle" aria-pressed="false">Dark mode</button></div></header>
     <section id="modelNotice" class="notice hidden"></section>
     <section id="overview" class="stats">
       <article class="stat"><span>MODEL</span><strong>YOLOv8n</strong><small id="modelType">Loading model</small></article>
@@ -53,11 +54,15 @@
       <div style="margin-top:14px"><label for="liveConfidence">Confidence: <span id="liveConfidenceValue">0.25</span></label> <input type="range" id="liveConfidence" min="0.10" max="0.90" step="0.05" value="0.25"></div>
       <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone or location is requested. The camera endpoint does not save frames to disk.</label></p>
       <div class="actions"><button class="secondary" id="reportLive" disabled>Report current detection</button></div>
+      <div class="stat" style="margin-top:16px"><h3>Automatic live reports</h3>
+      <label><input type="checkbox" id="autoReportConsent"> While I use the camera, automatically capture device location on qualifying detections and save annotated frames, coordinates and timestamps locally. I have permission to record this scene; avoid people and number plates.</label>
+      <p class="tiny muted">Off by default. Three consecutive positive samples, maximum confidence at least 50%, fresh location accuracy within 200 m, at least 30 seconds between attempts and three clear samples before another report. This reduces repeats, but does not identify unique potholes. Stop camera to disable; do not use while driving.</p>
+      <p id="autoReportStatus" class="muted" role="status">Automatic saving is off.</p></div>
       <p class="tiny muted">Camera access requires localhost or HTTPS and browser permission. This is a sampled-frame demo, not a real-time driving warning. Test while stationary; never operate the app while driving.</p>
     </section>
     <section id="gps" class="panel">
       <div class="panelhead"><div><div class="eyebrow">LOCATION CAPTURE</div><h2>GPS location</h2><p class="muted">Capture approximate device position for a future report.</p></div><span class="tag">OPTIONAL</span></div>
-      <p class="muted">Location is requested only when you press Capture. Coordinates stay in this page until cleared or refreshed. They are not sent to our server unless you explicitly save a report. Opening the external map shares coordinates with OpenStreetMap.</p>
+      <p class="muted">Location is requested when you press Capture or explicitly enable automatic live reports. Coordinates stay in this page until cleared or refreshed. They are not sent to our server unless you explicitly save a report or enable automatic live reports. Opening the external map shares coordinates with OpenStreetMap.</p>
       <div class="actions" style="flex-wrap:wrap"><button class="primary" id="captureLocation">Capture location</button><button class="secondary" id="clearLocation" disabled>Clear location</button></div>
       <p id="gpsStatus" class="muted" role="status" aria-live="polite">No location captured.</p>
       <div id="gpsDetails" class="hidden"><dl><dt>Latitude</dt><dd id="gpsLat"></dd><dt>Longitude</dt><dd id="gpsLon"></dd><dt>Accuracy</dt><dd id="gpsAccuracy"></dd><dt>Captured</dt><dd id="gpsTime"></dd></dl>
@@ -84,9 +89,17 @@
         <p class="tiny muted">No report is sent to any government authority. Saved reports are unverified observations. Local reporting must be explicitly enabled on the server.</p>
       </form>
     </section>
+    <section id="dashboard" class="panel">
+      <div class="panelhead"><div><div class="eyebrow">LOCAL REPORT HISTORY</div><h2>Reports dashboard</h2><p class="muted">Review observations saved on this Mac. Not a public or authenticated cloud admin interface.</p></div><button type="button" id="refreshReports" class="secondary">Refresh reports</button></div>
+      <div class="stats dashboard-stats" style="margin-top:16px"><article class="stat"><span>TOTAL REPORTS</span><strong id="dashTotal">—</strong></article><article class="stat"><span>PENDING</span><strong id="dashPending">—</strong></article><article class="stat"><span>REVIEWED</span><strong id="dashReviewed">—</strong></article><article class="stat"><span>REPAIR REPORTED</span><strong id="dashRepaired">—</strong></article></div>
+      <p id="dashStatus" class="muted" role="status">Open this section or refresh to view reports.</p>
+      <div id="dashList"></div>
+      <p class="tiny muted">Latest 100 reports. A report may contain multiple or repeated detections. Map links share coordinates with OpenStreetMap only when opened. Repair status is manually recorded and is not confirmation by a road authority.</p>
+    </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>
 </div>
-<script src="/static/app.js"></script>
-<script src="/static/reports.js"></script>
+<script src="/static/app.js?v=4"></script>
+<script src="/static/reports.js?v=4"></script>
+<script src="/static/dashboard.js?v=4"></script>
 </body></html>

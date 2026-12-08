@@ -108,3 +108,76 @@ async def create_report(request: Request):
     except (sqlite3.Error, OSError):
         raise HTTPException(500, "Could not write the local report database.")
     return {"id": report_id, "status": "pending"}
+
+
+# Local dashboard API. Explicit local-only mode; not an authentication system.
+from fastapi.responses import Response
+
+def require_dashboard(request: Request, write: bool = False):
+    allowed = {"127.0.0.1:8000", "localhost:8000"}
+    if os.getenv("ROADSIGHT_LOCAL_REPORTS") != "1":
+        raise HTTPException(403, "Local reporting disabled.")
+    if not request.client or request.client.host not in {"127.0.0.1", "::1"} or request.headers.get("host") not in allowed:
+        raise HTTPException(403, "Local requests only.")
+    if request.headers.get("x-roadsight-local") != "1" or request.headers.get("sec-fetch-site") not in {None,"same-origin"}:
+        raise HTTPException(403, "Use the local dashboard.")
+    if write and request.headers.get("origin") not in {"http://"+host for host in allowed}:
+        raise HTTPException(403, "Use the local dashboard.")
+
+def list_reports(db_path: Path = DB_PATH):
+    empty = {"total":0,"pending":0,"reviewed":0,"repair_reported":0}
+    if not db_path.is_file():
+        return {"counts":empty,"reports":[]}
+    with sqlite3.connect(db_path) as db:
+        db.row_factory = sqlite3.Row
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reports'").fetchone():
+            return {"counts":empty,"reports":[]}
+        counts = dict(empty)
+        for status, count in db.execute("SELECT status, COUNT(*) FROM reports GROUP BY status"):
+            counts["total"] += count
+            if status in ("pending","reviewed","repair_reported"):
+                counts[status] = count
+        rows = db.execute("""SELECT id,created_at,detected_at,source,detection_count,max_confidence,
+            latitude,longitude,location_source,accuracy_m,location_captured_at,notes,status,
+            evidence_jpeg IS NOT NULL AS has_evidence FROM reports ORDER BY created_at DESC LIMIT 100""").fetchall()
+        return {"counts":counts,"reports":[dict(row) for row in rows]}
+
+@router.get("/api/reports")
+def dashboard(request: Request):
+    require_dashboard(request)
+    from fastapi.responses import JSONResponse
+    return JSONResponse(list_reports(), headers={"Cache-Control":"no-store"})
+
+@router.get("/api/reports/{report_id}/evidence")
+def report_evidence(report_id: uuid.UUID, request: Request):
+    require_dashboard(request)
+    if not DB_PATH.is_file():
+        raise HTTPException(404, "Evidence not found.")
+    with sqlite3.connect(DB_PATH) as db:
+        row=db.execute("SELECT evidence_jpeg FROM reports WHERE id=?", (str(report_id),)).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(404, "Evidence not found.")
+    return Response(row[0], media_type="image/jpeg", headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+@router.post("/api/reports/{report_id}/status/{status}")
+def change_report_status(report_id: uuid.UUID, status: Literal["pending","reviewed","repair_reported"], request: Request):
+    require_dashboard(request,write=True)
+    if not DB_PATH.is_file():
+        raise HTTPException(404, "Report not found.")
+    with sqlite3.connect(DB_PATH) as db:
+        result=db.execute("UPDATE reports SET status=? WHERE id=?", (status,str(report_id)))
+        if not result.rowcount:
+            raise HTTPException(404, "Report not found.")
+    return {"status":status}
+
+@router.delete("/api/reports/{report_id}")
+def delete_report(report_id: uuid.UUID, request: Request):
+    require_dashboard(request,write=True)
+    if not DB_PATH.is_file():
+        raise HTTPException(404, "Report not found.")
+    with sqlite3.connect(DB_PATH) as db:
+        db.execute("PRAGMA secure_delete=ON")
+        result=db.execute("DELETE FROM reports WHERE id=?", (str(report_id),))
+        if not result.rowcount:
+            raise HTTPException(404, "Report not found.")
+    return {"deleted":True}
