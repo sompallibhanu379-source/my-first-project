@@ -1,15 +1,15 @@
-# Public deployment readiness
+# RoadSight V2 hosting and operations
 
-The current application remains localhost staging. Do not expose the container to the internet, and do not forward port 8000. A small free-tier pilot is the target, not an unlimited service.
+**Status (December 8, 2026):** The invitation-only pilot is live on [Render](https://roadsight-v2-pilot.onrender.com). Local staging remains separate; never expose the localhost entry point directly to the internet. The original faculty site remains on main. The hosted pilot is not an anonymous production service.
 
-## Completed preparatory changes
+## Earlier local staging preparation
 - CPU-only PyTorch container builds from repository root with the existing trained best.pt.
 - Non-root container user; no secret files copied.
 - Inference request byte limits before/during upload, limited concurrent inference, image dimension checks, bounded video dimensions and frames, output history disabled, output URLs expire after an hour (old files cleaned on subsequent uploads).
 - Existing SQLite/Supabase reports and admin access are unchanged.
 - Removed paid Render starter blueprint; no deployment triggered.
 
-## Remaining release gates
+## Production hardening goals (beyond the invited pilot)
 - Implement and test production authentication with HTTPS secure cookies, proper host/origin and proxy validation, and separate reporter/admin privileges.
 - Bind temporary detection outputs to the submitting user's session; random filenames and expiry alone are not authorization.
 - Add per-user report and inference limits, quotas, media cleanup independent of requests, privacy/retention controls and abuse monitoring.
@@ -23,9 +23,9 @@ Local container smoke test (Docker required, not yet run):
 
 Render limits: https://render.com/docs/free and https://render.com/docs/compute-plans
 
-## Invite-only Render free pilot candidate
+## Invite-only Render free pilot
 
-The separate `source/Dockerfile.pilot` exports the existing trained single-class YOLOv8 weights to ONNX at build time and runs a lightweight CPU inference engine without PyTorch at runtime. This is a candidate, not a benchmarked release. A free Render blueprint is provided at repository root. It must be deployed from v2-road-monitoring only, after reviewing the Free plan and charges. No paid plan or add-on is authorized. The existing Streamlit release stays separate.
+The separate `source/Dockerfile.pilot` exports the existing trained single-class YOLOv8 weights to ONNX at build time and runs a lightweight CPU inference engine without PyTorch at runtime. The hosted pilot is live; performance and model parity have not been independently benchmarked. A free Render blueprint is provided at repository root. It must be deployed from v2-road-monitoring only, after reviewing the Free plan and charges. No paid plan or add-on is authorized. The existing Streamlit release stays separate.
 
 Server environment variables: ROADSIGHT_SUPABASE_URL and ROADSIGHT_SUPABASE_SECRET_KEY (private, never commit); ROADSIGHT_INVITE_PASSWORD and ROADSIGHT_ADMIN_PASSWORD (distinct strong 16–128 character secrets); ROADSIGHT_PILOT=1; ROADSIGHT_REPORT_STORAGE=supabase; ROADSIGHT_LOCAL_REPORTS=1. Exact Render hostname is read from RENDER_EXTERNAL_HOSTNAME or explicitly configured. Browser invitation login username: roadsight. Admin dashboard then has its own separate password. Only share invite password with trusted testers; this is not anonymous public registration. Do not share admin or database keys.
 
@@ -34,3 +34,14 @@ Pilot sessions and quotas are process-local and expire/restart; use a single wor
 ### Initial hosting setup
 
 The hosted container uses backend.hosted_start. If required credentials are absent or invalid in format, it serves only a setup page and health endpoint after a synthetic-frame ONNX inference smoke test. No upload, report, or admin API is available in this state. Add the required secrets in Render's Environment settings, and redeploy the existing build. Model smoke test does not measure detection accuracy. Render's free plan has build and bandwidth allowances; review workspace billing and disable paid overages before use.
+
+## Verified deployment and operational handover (December 8, 2026)
+
+- Render service: roadsight-v2-pilot, Free, Singapore, one instance, auto-deploy off. URL: https://roadsight-v2-pilot.onrender.com.
+- Source branch: v2-road-monitoring; last verified running application commit: da74ac03fc8ac6c6bfd4f0db38395af172c258e9. Documentation-only changes do not require redeployment.
+- ONNX startup smoke test passed. Render live deployment and administrator login, denied unauthorized dashboard access, and report retrieval observed in service logs. Owner reported successful mobile testing; no independent comprehensive mobile or multi-user load test was performed.
+- Hosted environment includes the exact public hostname (`ROADSIGHT_PUBLIC_HOST`), the three private credentials and the other database/pilot flags documented above. Secret values are deliberately excluded.
+- Visitor login: username roadsight and invitation password obtained privately from the owner. Administrator login uses a separate password. Both hosted passwords must be distinct and 16–128 characters. Local administrator password is independent.
+- Each browser session lasts one hour and temporary detection files are session-scoped. At most 128 active visitor sessions are admitted by the in-memory session table, **not** a promise that 128 users can run inference concurrently. Two detection requests can be in flight, and per-browser and global request quotas apply. A busy server returns 429; retry rather than continuously resubmitting.
+- Use Render Environment settings to rotate passwords; save and deploy to activate them. Do not paste secrets into GitHub, chat, screenshots or client code. Restart/redeploy clears in-memory sessions and temporary output access. Free hosting can sleep, and Supabase records are subject to separate storage quotas.
+- For a public anonymous service, implement stronger abuse prevention, user identity and privacy/retention controls and verify model performance, licensing and resource capacity. Do not simply turn off the invitation gate.

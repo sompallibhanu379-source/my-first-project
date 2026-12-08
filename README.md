@@ -1,36 +1,72 @@
-# AI-Based Pothole Detection System
+# RoadSight V2 — AI-Based Pothole Detection and Reporting
 
-A computer vision project using a trained YOLOv8n model to detect potholes in road photographs and uploaded road videos. The Streamlit application provides bounding boxes, confidence scores, detection counts and downloadable results.
+RoadSight is an academic road-condition intelligence prototype built with a trained single-class YOLOv8n pothole detector, FastAPI, a mobile-friendly browser interface and Supabase.
 
-## [Try the live application](https://bhanu-pothole-detection.streamlit.app)
+## Live demos
 
-Open the link in a desktop or mobile browser. Select **Image Detection** or **Video Detection**, upload a road image or a short clip and view the results. No local Python installation is required for the hosted demo.
+| Version | Link | Access |
+| --- | --- | --- |
+| RoadSight V2 hosted pilot | [Open RoadSight V2](https://roadsight-v2-pilot.onrender.com) | Invitation required |
+| Original faculty submission (V1) | [Open original Streamlit demo](https://bhanu-pothole-detection.streamlit.app) | Original access unchanged |
+
+This branch (`v2-road-monitoring`) contains V2. The original `main` branch and its faculty submission remain unchanged.
 
 ## Features
 
-- Image detection with original and annotated views
-- Video detection with browser-compatible MP4 output
-- Adjustable confidence threshold (default 0.25)
-- Downloadable detection results
-- CPU-based cloud inference using the trained checkpoint
+- AI detection from uploaded images, sampled video and live camera frames.
+- Annotated images, bounding boxes, confidence scores and detection counts.
+- Browser GPS with reported accuracy and manually adjustable street-map pin.
+- Consent-based manual and automatic live report submission.
+- Centralized Supabase report storage, private admin dashboard, filters, maps, analytics, status updates and deletion.
+- Light/dark themes and mobile-friendly layout.
+- CPU-only ONNX inference for the hosted pilot, exported from the existing trained `best.pt`.
 
-The cloud version limits videos to 30 seconds and 50 MB, resizes frames to a maximum dimension of 640 pixels, and removes audio from the annotated output. Counts across frames are detections, not unique physical potholes.
+## Access and multiple visitors
+
+Open the V2 link directly in a browser. The visitor username is `roadsight`; obtain the shared invitation password privately from the project owner. Multiple invited visitors may use separate browser sessions. There is no individual visitor registration or permanent user account system. The administrator must also enter a separate private password to view all reports, change statuses or delete reports. Never publish or share the administrator password, Supabase secret key or invitation password in GitHub.
+
+Hosted visitor sessions expire after one hour or a server restart; reload the homepage to renew. Temporary media are scoped to the originating visitor session. Shared credentials are appropriate only for this small invited pilot, not anonymous production access.
 
 ## Architecture
 
 ```text
-Road image or video
-        |
-Streamlit upload interface
-        |
-YOLOv8n (best.pt) + PyTorch
-        |
-Bounding boxes, confidence scores
-        |
-Image / video visualization and download
+Browser (image / video / live camera + optional location)
+      |
+HTTPS / invitation gate
+      |
+FastAPI + ONNX Runtime + trained YOLOv8n
+      |
+Consent and location review / automatic live observation
+      |
+Supabase private report table
+      |
+Separate administrator authentication -> maps, analytics, review
 ```
 
-OpenCV handles frame decoding and annotated video writing. FFmpeg converts the output video to H.264 for browser playback. GitHub stores the code and checkpoint; Streamlit Community Cloud runs the Python application.
+The hosted pilot uses Render Free in Singapore. It is not a guaranteed always-on or unlimited-capacity service. Free usage allowances apply. The server restricts concurrent inference, uploads, camera requests and reports. Hosted uploads are limited to 10 MB; video analysis processes every fifth frame, up to 60 samples. Counts across frames are not unique pothole counts. Live automatic saving requires explicit opt-in, qualifying repeated detections and a sufficiently fresh device location with reported accuracy within 200 m. Device position is not necessarily the exact pothole position; correct the pin for manually reviewed reports.
+
+## Deployment and verification
+
+On December 8, 2026, Render reported the hosted deployment live, the trained ONNX model passed a synthetic-frame startup smoke test, and server logs showed successful administrator login, denied unauthenticated dashboard requests and successful report retrieval. The project owner subsequently reported that mobile testing worked. A comprehensive load test, independent model parity benchmark, production security audit and exhaustive browser compatibility testing have not been completed.
+
+- [Hosting and operations guide](source/docs/PUBLIC_DEPLOYMENT.md)
+- [Development roadmap](source/docs/V2_ROADMAP.md)
+- [Backend](source/backend/) · [Frontend](source/frontend/) · [Tests](source/tests/)
+- [Dockerfile for hosted pilot](source/Dockerfile.pilot) · [Render blueprint](render.yaml)
+
+## Local development
+
+```bash
+git clone --branch v2-road-monitoring https://github.com/sompallibhanu379-source/my-first-project.git
+cd my-first-project
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r source/requirements.txt
+cd source
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Local reporting must be explicitly enabled with `ROADSIGHT_LOCAL_REPORTS=1` and a private administrator password of at least 12 characters configured in the server environment. Use the operations guide for cloud configuration. Never commit secrets or local report databases. Do not expose localhost staging directly to the internet.
 
 ## Dataset and evaluation
 
@@ -47,56 +83,11 @@ The model was trained using a one-class pothole dataset prepared from RDD2022. T
 
 mAP measures object detection performance at specified intersection-over-union thresholds; it is not overall classification accuracy. These results describe the reported dataset splits and do not guarantee performance on all roads or weather conditions.
 
-## Repository contents
+The evaluation results refer to the original trained checkpoint and reported dataset splits, not an independent validation of the hosted ONNX conversion.
 
-| File | Purpose |
-| --- | --- |
-| `streamlit_app.py` | Image/video detection application |
-| `best.pt` | Trained model checkpoint |
-| `requirements.txt` | Python dependencies |
-| `packages.txt` | Linux dependencies including FFmpeg |
-| `README.md` | Project documentation |
+## Responsible use
 
-## Original project source
-
-The [source/](source/) directory contains the original local FastAPI and browser frontend implementation, training and evaluation scripts, dataset converter, tests, documentation, Dockerfile and Render configuration. These are kept separate from the deployed Streamlit app so that the root requirements and live demo stay intact.
-
-- [Dataset preparation](source/scripts/prepare_rdd2022.py), [training](source/scripts/train.py) and [evaluation](source/scripts/evaluate.py)
-- [FastAPI backend](source/backend/main.py) and [browser frontend](source/frontend/)
-- [Original project setup guide](source/README.md), [documentation](source/docs/) and [tests](source/tests/)
-
-The dataset converter was updated to accept both `D40` and `POTHOLE` labels. Its two included tests passed in a local check; the second is only a minimal smoke test. The original FastAPI app is a separate prototype and has not been end-to-end tested here. It stores output images on disk and exposes an output history; do not expose it publicly without access controls and retention safeguards.
-
-To try the original backend locally from the repository root (macOS/Linux, with a compatible Python environment):
-
-```bash
-cd source
-python -m pip install -r requirements.txt
-MODEL_PATH=../best.pt python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-```
-
-Open http://127.0.0.1:8000. The original Docker/Render files are starter configurations and require separate deployment setup and checkpoint placement. The hosted Streamlit demo does not use them.
-
-Raw datasets, virtual environments, credentials, generated training outputs, and local media are not included. Obtain the dataset from its official source and follow its applicable terms. The original setup guide describes the starter workflow; the root `best.pt` is the trained model used by the current live demo.
-
-## Run locally
-
-Clone the repository and enter its directory:
-
-```bash
-git clone https://github.com/sompallibhanu379-source/my-first-project.git
-cd my-first-project
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m streamlit run streamlit_app.py
-```
-
-Install FFmpeg separately for video output (for example, `brew install ffmpeg` on macOS if Homebrew is installed). On Debian-based Linux, install the system dependencies listed in `packages.txt`. Open http://localhost:8501 in your browser. Keep the server running while using the local application.
-
-## Limitations and responsible use
-
-This project is an educational road-damage detection prototype, not a verified driving safety or road inspection system. Predictions may include false positives and missed detections. Upload only media you have permission to use; the hosted app processes uploads on a remote server.
+This is an educational prototype, not a driving safety system or official road-inspection service. Never operate the app while driving. Use only evidence you have permission to upload, avoid identifiable people and license plates, and verify observation locations. Reports are not sent to government authorities; repair status is manually recorded. Street maps are optional and load third-party tiles that disclose the viewed area and IP address to the map provider. The dashboard trend and source statistics summarize displayed reports, not a verified census of potholes.
 
 ## Acknowledgments and licensing
 

@@ -71,3 +71,7 @@ See [public deployment readiness](PUBLIC_DEPLOYMENT.md). Local-only staging reta
 ## Phase 10: invite-only hosted pilot candidate
 
 Added opt-in Render HTTPS pilot with separate invitation and admin credentials, browser-session-owned outputs, quotas, and an ONNX CPU runtime candidate. The existing local mode and main branch are unchanged. Free-only blueprint prepared; no service created. Build, model parity, memory, security and real mobile tests are release gates.
+
+## Phase 11: hosted pilot documentation handover
+
+December 8, 2026: Render Free Singapore pilot is live at https://roadsight-v2-pilot.onrender.com. Startup ONNX smoke test, admin login and cloud reads verified; denied unauthenticated dashboard access observed. Owner reports mobile features working. Root README and operations guide updated on V2 branch only. Invite-only access retained. Original main branch and faculty URL unchanged. Full security, load and parity testing remain future production work.
