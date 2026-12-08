@@ -1,6 +1,9 @@
 (() => {
   const el=id=>document.getElementById(id);
   const headers={'X-RoadSight-Local':'1'};
+  if(document.documentElement.dataset.storage==='supabase'){
+    document.querySelector('#dashboard .panelhead .muted').textContent='Private cloud staging reports. Local dashboard access only; not a public admin interface.';
+  }
   let refreshVersion=0, currentFilter='all';
   const filterLabels={all:'All reports',pending:'Pending review',reviewed:'Reviewed',repair_reported:'Repair reported'};
   const labels={pending:'Pending review',reviewed:'Reviewed',repair_reported:'Repair reported'};
@@ -29,7 +32,7 @@
     const select=node('select');select.setAttribute('aria-label','Report review status');
     for(const [value,label] of Object.entries(labels)){const option=node('option',label);option.value=value;select.append(option);}select.value=report.status;
     const update=node('button','Update status','secondary');update.onclick=async()=>{update.disabled=true;try{await request('/api/reports/'+report.id+'/status/'+select.value,{method:'POST'});await refresh();}catch(e){el('dashStatus').textContent=e.message;update.disabled=false;}};actions.append(select,update);
-    const del=node('button','Delete report','secondary');del.onclick=async()=>{if(!confirm('Delete this saved report and its evidence from the local database?'))return;del.disabled=true;try{await request('/api/reports/'+report.id,{method:'DELETE'});await refresh();}catch(e){el('dashStatus').textContent=e.message;del.disabled=false;}};actions.append(del);
+    const del=node('button','Delete report','secondary');del.onclick=async()=>{if(!confirm('Delete this saved report and its evidence from the selected database?'))return;del.disabled=true;try{await request('/api/reports/'+report.id,{method:'DELETE'});await refresh();}catch(e){el('dashStatus').textContent=e.message;del.disabled=false;}};actions.append(del);
     n.append(actions);return n;
   }
   async function refresh(){

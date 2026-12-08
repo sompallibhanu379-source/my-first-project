@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from ultralytics import YOLO
 from .reports import router as reports_router
+from .cloud_reports import cloud_enabled, CloudError
 
 BASE = Path(__file__).resolve().parent.parent
 UPLOADS = BASE / "uploads"
@@ -83,7 +84,13 @@ def run_detection(image: np.ndarray, conf: Optional[float] = None):
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return (BASE / "frontend" / "index.html").read_text(encoding="utf-8")
+    page = (BASE / "frontend" / "index.html").read_text(encoding="utf-8")
+    try:
+        if cloud_enabled():
+            page = page.replace('data-theme="light"', 'data-theme="light" data-storage="supabase"')
+    except CloudError as exc:
+        raise HTTPException(503, str(exc))
+    return page
 
 @app.get("/api/status")
 def status():

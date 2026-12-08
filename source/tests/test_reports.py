@@ -5,9 +5,9 @@ from pathlib import Path
 import importlib.util
 import pytest
 
-spec = importlib.util.spec_from_file_location("local_reports", Path(__file__).parents[1] / "backend" / "reports.py")
-reports = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(reports)
+import sys
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from backend import reports
 
 def make_report(**overrides):
     values = dict(submission_id=uuid.uuid4(),source="video",detection_count=3,

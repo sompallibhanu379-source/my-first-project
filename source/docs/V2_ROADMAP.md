@@ -43,3 +43,7 @@ Dashboard lists the latest 100 SQLite reports matching a clickable status counte
 5. HTTPS staging deployment and real mobile tests, followed by release review.
 
 No production deployment or cloud database changes are made by this branch.
+
+## Phase 5: optional cloud staging adapter
+
+See [cloud staging setup](CLOUD_STAGING.md). The SQLite default is unchanged. Cloud schema and integration are prepared but not provisioned or runtime verified. Public hosting and authenticated multi-user access remain separate work.
