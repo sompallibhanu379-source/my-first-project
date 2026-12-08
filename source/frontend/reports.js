@@ -13,13 +13,15 @@
   let autoGeneration=0, autoBusy=false, autoReady=false, positives=0, negatives=0, episode=false, lastAttempt=0;
   const autoStatus = msg => { el('autoReportStatus').textContent=msg; };
   function stopAuto(){ autoGeneration++; autoReady=false; el('autoReportConsent').checked=false; positives=0; negatives=0; episode=false; autoStatus('Automatic saving is off.'); }
-  function freshLocation() {
+  // Browsers may return an older fix even when a fresh position was requested.
+  // A manually reviewed report may use it with a warning; automatic reports may not.
+  function freshLocation({review=false}={}) {
     if(!window.isSecureContext || !navigator.geolocation) return Promise.reject(Error('Location requires HTTPS or localhost and a supported browser.'));
     return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{
-      const {latitude,longitude,accuracy}=pos.coords;
-      if(![latitude,longitude,accuracy,pos.timestamp].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||Math.abs(Date.now()-pos.timestamp)>30000){reject(Error('Invalid or stale device location. Try again.'));return;}
-      resolve({latitude,longitude,accuracy,timestamp:pos.timestamp});
-    },err=>reject(Error(({1:'Location permission denied. Allow location in your browser settings.',2:'Device location unavailable.',3:'Location request timed out.'})[err.code]||'Location capture failed.')), {enableHighAccuracy:true,maximumAge:0,timeout:15000}));
+      try {
+        resolve(window.RoadLocation.validate(pos, {review}));
+      } catch(error) { reject(error); }
+    },err=>reject(Error(({1:'Location permission denied. Allow location in your browser settings.',2:'Device location unavailable.',3:'Location request timed out.'})[err.code]||'Location capture failed.')), {enableHighAccuracy:true,maximumAge:review?60000:0,timeout:20000}));
   }
   el('autoReportConsent').onchange=async()=>{
     if(!el('autoReportConsent').checked){stopAuto();return;}
@@ -107,11 +109,16 @@
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
     return canvas.toDataURL('image/jpeg',.8);
   }
+  function goToReport() {
+    if(window.location.hash!=='#reports')window.location.hash='reports';
+    el('reports').scrollIntoView({block:'start',behavior:'instant'});
+  }
   async function openDraft(item) {
     if (!item || saving) return;
     clearDraft();
     const version = draftVersion;
     status('Preparing report evidence...');
+    goToReport();
     try {
       const evidence = item.type === 'image' ? await jpegFromImage(item.imageUrl) : item.evidence;
       if (version !== draftVersion) return;
@@ -122,7 +129,7 @@
       if(evidence){el('reportImage').src=evidence;el('reportImage').classList.remove('hidden');}
       el('reportForm').classList.remove('hidden');
       status('Draft ready. Confirm the observation location.');
-      window.location.hash = 'reports';
+      requestAnimationFrame(()=>{if(version===draftVersion)goToReport();});
     } catch(error) { if(version===draftVersion) status('Could not prepare evidence: '+error.message); }
   }
   el('reportUpload').onclick=()=>openDraft(upload);
@@ -135,13 +142,14 @@
     el('reportConsent').checked=false;
     el('reportLocationInfo').textContent='Requesting current device location...';
     try{
-      const pos=await freshLocation();
+      const pos=await freshLocation({review:true});
       if(version!==gpsVersion || !draft)return;
-      location=pos;
+      location=pos.timestamp===null?null:pos;
       el('reportLat').value=pos.latitude;
       el('reportLon').value=pos.longitude;
       el('reportConsent').checked=false;
-      el('reportLocationInfo').textContent='Coordinates filled automatically · accuracy ±'+Math.round(pos.accuracy)+' m · '+new Date(pos.timestamp).toLocaleString()+'. Confirm this is where the road damage was observed.';
+      const timeText=pos.timestamp===null?'Browser did not provide a reliable capture time; coordinates will be saved as manually confirmed.':('Location time: '+new Date(pos.timestamp).toLocaleString()+'.'+(pos.stale?' Older browser location: verify or retry before saving.':''));
+      el('reportLocationInfo').textContent='Coordinates filled automatically · accuracy ±'+Math.round(pos.accuracy)+' m. '+timeText+(pos.accuracy>200?' Low location accuracy.':'')+' Confirm this is where the road damage was observed.';
     }catch(error){
       if(version===gpsVersion)el('reportLocationInfo').textContent=error.message+' Existing coordinates were not changed. Retry or enter the observation location manually.';
     }finally{

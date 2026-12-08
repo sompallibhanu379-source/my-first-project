@@ -10,3 +10,5 @@
 .dashboard-filter{font:inherit;color:var(--text);text-align:left;cursor:pointer;min-width:0;transition:background .15s,border-color .15s}.dashboard-filter:hover{background:var(--active)}.dashboard-filter[aria-pressed="true"]{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}.dashboard-filter small{display:block;margin-top:6px}#dashFilterTitle{margin:20px 0 8px}
 
 #adminLogin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}#adminLogin h3,#adminLogin p{width:100%;margin:0}#adminPassword{padding:10px;border:1px solid var(--line);background:var(--panel);border-radius:6px;max-width:100%}.report-plot{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface)}.report-plot svg{width:100%;display:block;max-height:340px}.report-plot circle{cursor:pointer}.report-plot circle:focus{stroke-width:4}.report-plot select{max-width:100%;width:100%}#plotDetail .secondary{margin:0 8px 8px 0}.saved-report{scroll-margin-top:16px}
+
+#reports{scroll-margin-top:16px}

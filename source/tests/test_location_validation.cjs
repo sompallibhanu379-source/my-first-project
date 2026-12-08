@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {validate}=require('../frontend/location_validation.js');
+const now=Date.UTC(2026,11,8,12);
+const pos=(timestamp,coords={latitude:12,longitude:77,accuracy:15})=>({timestamp,coords});
+assert.equal(validate(pos(now),{now}).stale,false);
+assert.equal(validate(pos(now/1000),{now}).timestamp,now);
+assert.throws(()=>validate(pos(now-90000),{now}),/older/);
+assert.equal(validate(pos(now-90000),{now,review:true}).stale,true);
+assert.equal(validate(pos(undefined),{now,review:true}).timestamp,null);
+assert.throws(()=>validate(pos(now,{latitude:91,longitude:77,accuracy:15}),{now,review:true}),/latitude/);
+assert.throws(()=>validate(pos(now,{latitude:12,longitude:77,accuracy:-1}),{now,review:true}),/accuracy/);
+assert.throws(()=>validate(pos(now+120000),{now}),/older/);
+console.log('Location validation checks passed.');

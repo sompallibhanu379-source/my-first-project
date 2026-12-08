@@ -55,3 +55,7 @@ Password-protected dashboard API (list, evidence, review, delete). One-hour in-m
 ## Phase 7: simpler report location and automatic camera reporting
 
 The report form now has a single Use my current location button: explicit browser location request, automatic coordinate/accuracy/time fill, no copying. Manual coordinates remain available for previously recorded media; users must confirm the device position matches the observation. Auto live reporting requests location permission on opt-in and obtains a fresh fix for qualifying detections, with the camera capture timestamp, annotated JPEG, and existing confidence/accuracy/cooldown safeguards. Location failures can retry after the cooldown; a submitted episode is not repeated until three clear samples. No location is invented when permission fails. Local-only submission is available without an admin session; dashboard APIs remain admin-protected. Browser and cloud write tests pending.
+
+### Report GPS and navigation correction
+
+Manual report location autofill accepts valid older browser fixes with an explicit timestamp/accuracy warning and user confirmation; unreliable timestamps are not fabricated and are treated as manually confirmed coordinates. Automatic live saves still require a fresh valid location (30 seconds) and the existing 200 m accuracy limit. Invalid coordinates are rejected. Report creation scrolls to the report section immediately and after evidence loads, including repeated clicks with the same URL hash. Added Node validation tests. Safari and live-cloud runtime tests remain pending.
