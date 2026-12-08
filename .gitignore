@@ -12,3 +12,5 @@ models/*.pt
 uploads/
 outputs/
 *.log
+
+reports_private/

@@ -11,13 +11,14 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelect
 $('chooseImage').onclick=()=>$('imageInput').click();$('chooseVideo').onclick=()=>$('videoInput').click();
 function showProgress(on){$('progress').classList.toggle('hidden',!on)}
 function displayDetections(dets){$('detectionList').innerHTML=dets.length?dets.map((d,i)=>`<div class="detrow"><span>#${i+1} ${d.class} · ${(d.confidence*100).toFixed(1)}% confidence</span><span>${d.visual_area_percent}% image area</span></div>`).join(''):'No objects detected at current confidence threshold.'}
-$('imageInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/image',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Detection failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultImage').src=j.image_url;$('resultImage').classList.remove('hidden');$('resultVideo').classList.add('hidden');$('count').textContent=j.count;$('latency').textContent=j.latency_ms+' ms';$('fps').textContent=j.fps;$('lastScan').textContent=new Date().toLocaleTimeString();displayDetections(j.detections);if(j.note){$('resultBadge').textContent='DEMO MODEL';$('resultBadge').classList.remove('green')}else{$('resultBadge').textContent='CUSTOM MODEL';$('resultBadge').classList.add('green')}}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
-$('videoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/video',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Video processing failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultVideo').src=j.video_url;$('resultVideo').classList.remove('hidden');$('resultImage').classList.add('hidden');$('count').textContent=j.detections_total;$('latency').textContent=j.avg_inference_ms+' ms/frame';$('fps').textContent=j.inference_fps;$('lastScan').textContent=new Date().toLocaleTimeString();$('detectionList').textContent=`Processed ${j.frames_processed} frames. Total frame-level detections: ${j.detections_total}.`;$('resultBadge').textContent=j.model_type==='custom'?'CUSTOM MODEL':'DEMO MODEL'}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
+$('imageInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;window.RoadReports?.resetUpload();showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/image',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Detection failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultImage').src=j.image_url;$('resultImage').classList.remove('hidden');$('resultVideo').classList.add('hidden');$('count').textContent=j.count;$('latency').textContent=j.latency_ms+' ms';$('fps').textContent=j.fps;$('lastScan').textContent=new Date().toLocaleTimeString();displayDetections(j.detections);window.RoadReports?.setUpload('image', j);if(j.note){$('resultBadge').textContent='DEMO MODEL';$('resultBadge').classList.remove('green')}else{$('resultBadge').textContent='CUSTOM MODEL';$('resultBadge').classList.add('green')}}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
+$('videoInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;window.RoadReports?.resetUpload();showProgress(true);$('result').classList.add('hidden');try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/detect/video',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw Error(j.detail||'Video processing failed');$('result').classList.remove('hidden');$('resultTitle').textContent=f.name;$('resultVideo').src=j.video_url;$('resultVideo').classList.remove('hidden');$('resultImage').classList.add('hidden');$('count').textContent=j.detections_total;$('latency').textContent=j.avg_inference_ms+' ms/frame';$('fps').textContent=j.inference_fps;$('lastScan').textContent=new Date().toLocaleTimeString();$('detectionList').textContent=`Processed ${j.frames_processed} frames. Total frame-level detections: ${j.detections_total}.`;$('resultBadge').textContent=j.model_type==='custom'?'CUSTOM MODEL':'DEMO MODEL';window.RoadReports?.setUpload('video', j)}catch(err){alert(err.message)}finally{showProgress(false);e.target.value=''}};
 // Live camera: one sampled request at a time, no microphone, explicit consent.
 let cameraGeneration = 0;
 let frameRequest = null;
 function stopCamera(message = 'Camera is off') {
   cameraGeneration++;
+  window.RoadReports?.setLive(null);
   clearTimeout(cameraTimer);
   cameraTimer = null;
   if (frameRequest) frameRequest.abort();
@@ -99,6 +100,7 @@ async function sendFrame(generation) {
         if (data.model_type !== 'custom') throw new Error('Custom pothole model required');
         $('cameraResult').src = 'data:image/jpeg;base64,' + data.image_base64;
         $('cameraResult').classList.remove('hidden');
+        window.RoadReports?.setLive(data);
         $('cameraStatus').textContent = data.count + ' detections in sampled frame · ' + data.latency_ms + ' ms inference';
       } finally {
         clearTimeout(timeout);
@@ -108,6 +110,7 @@ async function sendFrame(generation) {
   } catch (error) {
     if (generation === cameraGeneration) {
       $('cameraResult').classList.add('hidden');
+      window.RoadReports?.setLive(null);
       $('cameraStatus').textContent = 'Frame processing failed; retrying. ' + error.message;
     }
   } finally {

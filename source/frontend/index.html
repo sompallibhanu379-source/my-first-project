@@ -14,6 +14,7 @@
     <a class="nav" href="#detect">◎ <span>Detection studio</span></a>
     <a class="nav" href="#live">◉ <span>Live camera</span></a>
     <a class="nav" href="#gps">⌖ <span>Location</span></a>
+    <a class="nav" href="#reports">▤ <span>Reports</span></a>
     <div class="sidebottom"><div class="statusdot"></div><span>Local inference server</span></div>
   </aside>
   <main class="main">
@@ -42,6 +43,7 @@
         <div class="resultmedia"><img id="resultImage" alt="Annotated detection result"><video id="resultVideo" controls class="hidden"></video></div>
         <div class="resultstats"><div><small>DETECTIONS</small><b id="count">0</b></div><div><small>INFERENCE TIME</small><b id="latency">—</b></div><div><small>INFERENCE FPS</small><b id="fps">—</b></div></div>
         <div id="detectionList" class="detectionlist"></div>
+        <div class="actions"><button class="secondary" id="reportUpload" disabled>Create report from this result</button></div>
       </div>
     </section>
     <section id="live" class="panel">
@@ -50,19 +52,41 @@
       <div class="actions"><button class="primary" id="startCamera">Start camera</button><button class="secondary" id="stopCamera" disabled>Stop</button><span class="muted" id="cameraStatus">Camera is off</span></div>
       <div style="margin-top:14px"><label for="liveConfidence">Confidence: <span id="liveConfidenceValue">0.25</span></label> <input type="range" id="liveConfidence" min="0.10" max="0.90" step="0.05" value="0.25"></div>
       <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone or location is requested. The camera endpoint does not save frames to disk.</label></p>
+      <div class="actions"><button class="secondary" id="reportLive" disabled>Report current detection</button></div>
       <p class="tiny muted">Camera access requires localhost or HTTPS and browser permission. This is a sampled-frame demo, not a real-time driving warning. Test while stationary; never operate the app while driving.</p>
     </section>
     <section id="gps" class="panel">
       <div class="panelhead"><div><div class="eyebrow">LOCATION CAPTURE</div><h2>GPS location</h2><p class="muted">Capture approximate device position for a future report.</p></div><span class="tag">OPTIONAL</span></div>
-      <p class="muted">Location is requested only when you press Capture. Coordinates stay in this page until cleared or refreshed. They are not sent to our server. Opening the external map shares coordinates with OpenStreetMap.</p>
+      <p class="muted">Location is requested only when you press Capture. Coordinates stay in this page until cleared or refreshed. They are not sent to our server unless you explicitly save a report. Opening the external map shares coordinates with OpenStreetMap.</p>
       <div class="actions" style="flex-wrap:wrap"><button class="primary" id="captureLocation">Capture location</button><button class="secondary" id="clearLocation" disabled>Clear location</button></div>
       <p id="gpsStatus" class="muted" role="status" aria-live="polite">No location captured.</p>
       <div id="gpsDetails" class="hidden"><dl><dt>Latitude</dt><dd id="gpsLat"></dd><dt>Longitude</dt><dd id="gpsLon"></dd><dt>Accuracy</dt><dd id="gpsAccuracy"></dd><dt>Captured</dt><dd id="gpsTime"></dd></dl>
       <p class="tiny muted">Device location is not the exact pothole location. Laptop position may be Wi-Fi based. Capture while stationary.</p>
       <a id="gpsMapLink" class="secondary" target="_blank" rel="noopener noreferrer">Open map (shares coordinates)</a></div>
     </section>
+    <section id="reports" class="panel">
+      <div class="panelhead"><div><div class="eyebrow">REVIEW &amp; REPORT</div><h2>Pothole reporting</h2><p class="muted">Review a detection and confirm where it was observed.</p></div><span class="tag">LOCAL PROTOTYPE</span></div>
+      <p id="reportStatus" role="status" aria-live="polite" class="muted">Run image, video or live detection, then choose Create report.</p>
+      <form id="reportForm" class="hidden">
+        <div class="stat" style="margin:12px 0"><strong id="reportSummary"></strong><small id="reportTime"></small></div>
+        <img id="reportImage" alt="Annotated report evidence" class="hidden" style="display:block;max-width:100%;max-height:320px;margin-bottom:12px;border-radius:8px">
+        <p id="reportEvidenceNote" class="muted"></p>
+        <p class="muted">Enter the location where the road damage was observed. For old files, do not use your current position unless it matches the recorded scene. Video counts include repeated detections across frames, not unique potholes.</p>
+        <div class="actions" style="flex-wrap:wrap"><a class="secondary" href="#gps">Capture device location</a><button type="button" class="secondary" id="reportUseGps">Use captured location</button></div>
+        <p id="reportLocationInfo" class="muted" role="status">Manual location: enter coordinates from a map.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px">
+          <label>Latitude <input id="reportLat" type="number" step="any" min="-90" max="90" required style="display:block;width:100%"></label>
+          <label>Longitude <input id="reportLon" type="number" step="any" min="-180" max="180" required style="display:block;width:100%"></label>
+        </div>
+        <label style="display:block;margin-top:12px">Road / landmark / notes (optional)<textarea id="reportNotes" maxlength="500" rows="3" style="display:block;width:100%"></textarea></label>
+        <p class="tiny muted"><label><input type="checkbox" id="reportConsent" required> I reviewed the detection and location, have permission to save the evidence, and agree to store this report on the local server. Avoid identifiable people and number plates.</label></p>
+        <div class="actions" style="flex-wrap:wrap"><button class="primary" type="submit" id="reportSave">Save report locally</button><button class="secondary" type="button" id="reportDiscard">Discard draft</button></div>
+        <p class="tiny muted">No report is sent to any government authority. Saved reports are unverified observations. Local reporting must be explicitly enabled on the server.</p>
+      </form>
+    </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>
 </div>
 <script src="/static/app.js"></script>
+<script src="/static/reports.js"></script>
 </body></html>

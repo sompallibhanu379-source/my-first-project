@@ -24,12 +24,18 @@ Open http://127.0.0.1:8000/#live. CPU is the default. To try Apple Silicon accel
 
 ## Phase 2: location capture
 
-Optional one-shot browser geolocation, coordinates, accuracy and timestamp, clear control, and explicit external OpenStreetMap link. No server upload or persistent storage. Laptop and mobile permission tests pending. Initial laptop camera test reported successful by project owner.
+Optional one-shot browser geolocation, coordinates, accuracy and timestamp, clear control, and explicit external OpenStreetMap link. No server upload or persistent storage. Initial laptop location capture reported successful; mobile permission tests pending. Initial laptop camera test reported successful by project owner.
+
+## Phase 3: local report prototype
+
+Create an explicit draft from a positive custom-model image, video or live frame result. Image/live evidence is saved as a JPEG; video reports save frame-level counts only. User enters coordinates or explicitly uses captured device location and confirms consent. SQLite stores unverified pending reports under source/reports_private (ignored by Git). No external database, government submission, public listing, admin access or automatic location inference. Reporting is opt-in and restricted to localhost port 8000. Do not run behind a proxy or expose publicly. Launch from source with:
+
+    ROADSIGHT_LOCAL_REPORTS=1 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+No automated/browser runtime test has yet been completed for this phase. Use non-sensitive test evidence and fictional or public road coordinates. A private database and authenticated admin interface, duplicate review, retention and export remain upcoming.
 
 ## Upcoming phases
-
-3. Reports: user-reviewed submission, validation, private storage, duplicate review, and export. Select persistent database after local prototype.
 4. Admin: authentication/authorization, map and counts, report review and repair statuses.
 5. HTTPS staging deployment and real mobile tests, followed by release review.
 
-No production deployment or database changes are made by this branch.
+No production deployment or cloud database changes are made by this branch.
