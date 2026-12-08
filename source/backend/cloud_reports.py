@@ -4,8 +4,10 @@ import io
 import json
 import os
 import re
+import ssl
+import socket
 from urllib.parse import urlencode
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler
 from urllib.error import HTTPError, URLError
 from PIL import Image
 
@@ -22,9 +24,20 @@ def cloud_enabled():
         raise CloudError("Invalid report storage configuration.")
     return mode == "supabase"
 
+def trusted_tls_context():
+    # Keep certificate and hostname verification enabled. Python on macOS
+    # may lack the system CA bundle; augment it with certifi when available.
+    context = ssl.create_default_context()
+    try:
+        import certifi
+    except ImportError:
+        return context
+    context.load_verify_locations(cafile=certifi.where())
+    return context
+
 def call(method, params=None, body=None, prefer=None):
-    url = os.getenv("ROADSIGHT_SUPABASE_URL", "").rstrip("/")
-    key = os.getenv("ROADSIGHT_SUPABASE_SECRET_KEY", "")
+    url = os.getenv("ROADSIGHT_SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("ROADSIGHT_SUPABASE_SECRET_KEY", "").strip()
     if not re.fullmatch(r"https://[a-z0-9]{20}\.supabase\.co", url) or not key.startswith("sb_secret_"):
         raise CloudError("Cloud database credentials are not configured.")
     headers = {"apikey":key, "Accept":"application/json","Content-Type":"application/json","User-Agent":"RoadSight-server/2"}
@@ -34,15 +47,30 @@ def call(method, params=None, body=None, prefer=None):
                   data=json.dumps(body,allow_nan=False).encode() if body is not None else None,
                   headers=headers, method=method)
     try:
-        with build_opener(NoRedirect()).open(req,timeout=15) as res:
+        with build_opener(NoRedirect(), HTTPSHandler(context=trusted_tls_context())).open(req,timeout=15) as res:
             data = res.read(2_000_001)
             if len(data)>2_000_000:
                 raise CloudError("Cloud response exceeded limit.")
             return (json.loads(data) if data else None, res.headers)
     except HTTPError as exc:
         raise CloudError(f"Cloud database rejected the request (HTTP {exc.code}). Check configuration and report limits.") from None
-    except (URLError, OSError, ValueError):
-        raise CloudError("Cloud database unavailable or response invalid.") from None
+    except URLError as exc:
+        reason = exc.reason
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            message = "Supabase TLS certificate verification failed. Check your Python CA certificates."
+        elif isinstance(reason, socket.gaierror):
+            message = "Supabase DNS lookup failed. Check internet access and the project URL."
+        elif isinstance(reason, TimeoutError):
+            message = "Supabase connection timed out. Check internet access."
+        else:
+            message = "Could not establish an HTTPS connection to Supabase."
+        raise CloudError(message) from None
+    except ssl.SSLCertVerificationError:
+        raise CloudError("Supabase TLS certificate verification failed.") from None
+    except TimeoutError:
+        raise CloudError("Supabase response timed out.") from None
+    except (OSError, ValueError):
+        raise CloudError("Supabase response could not be read or decoded.") from None
 
 def compress_evidence(evidence):
     if evidence is None:
