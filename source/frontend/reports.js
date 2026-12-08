@@ -1,8 +1,8 @@
-// User-reviewed local reports. No automatic saving or location inference.
+// User-reviewed reports and opt-in automatic live observations.
 (() => {
   const el = id => document.getElementById(id);
   let upload = null, live = null, draft = null, location = null, draftVersion = 0;
-  let saving = false;
+  let saving = false, gpsVersion = 0, gpsPending = false;
   const cloudMode=document.documentElement.dataset.storage==='supabase';
   if(cloudMode){
     const notice=el('storageNotice');notice.textContent='CLOUD STAGING: New reports, coordinates and evidence are sent to the configured Supabase project. Existing SQLite reports stay on this Mac. Do not save private evidence.';notice.classList.remove('hidden');
@@ -10,10 +10,30 @@
     el('reportConsent').parentElement.lastChild.textContent=' I reviewed the detection and location, have permission to upload evidence and agree to store this report and coordinates in the private Supabase project. Avoid identifiable people and number plates.';
     el('autoReportConsent').parentElement.lastChild.textContent=' While using the camera, I allow qualifying detections and device coordinates to be automatically uploaded to the configured Supabase project. I have permission to record the scene. Avoid people and number plates.';
   }
-  let autoGeneration=0, autoBusy=false, positives=0, negatives=0, episode=false, lastAttempt=0;
+  let autoGeneration=0, autoBusy=false, autoReady=false, positives=0, negatives=0, episode=false, lastAttempt=0;
   const autoStatus = msg => { el('autoReportStatus').textContent=msg; };
-  function stopAuto(){ autoGeneration++; el('autoReportConsent').checked=false; positives=0; negatives=0; episode=false; autoStatus('Automatic saving is off.'); }
-  el('autoReportConsent').onchange=()=>{ if(!el('autoReportConsent').checked){stopAuto();return;} autoGeneration++; positives=0;negatives=0;episode=false;autoStatus('Enabled. Waiting for qualifying live detections.'); };
+  function stopAuto(){ autoGeneration++; autoReady=false; el('autoReportConsent').checked=false; positives=0; negatives=0; episode=false; autoStatus('Automatic saving is off.'); }
+  function freshLocation() {
+    if(!window.isSecureContext || !navigator.geolocation) return Promise.reject(Error('Location requires HTTPS or localhost and a supported browser.'));
+    return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{
+      const {latitude,longitude,accuracy}=pos.coords;
+      if(![latitude,longitude,accuracy,pos.timestamp].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||Math.abs(Date.now()-pos.timestamp)>30000){reject(Error('Invalid or stale device location. Try again.'));return;}
+      resolve({latitude,longitude,accuracy,timestamp:pos.timestamp});
+    },err=>reject(Error(({1:'Location permission denied. Allow location in your browser settings.',2:'Device location unavailable.',3:'Location request timed out.'})[err.code]||'Location capture failed.')), {enableHighAccuracy:true,maximumAge:0,timeout:15000}));
+  }
+  el('autoReportConsent').onchange=async()=>{
+    if(!el('autoReportConsent').checked){stopAuto();return;}
+    const gen=++autoGeneration;autoReady=false;positives=0;negatives=0;episode=false;
+    autoStatus('Requesting location permission for automatic live reports...');
+    try{
+      const pos=await freshLocation();
+      if(gen!==autoGeneration||!el('autoReportConsent').checked)return;
+      autoReady=true;
+      autoStatus('Location enabled (±'+Math.round(pos.accuracy)+' m). Start camera; qualifying detections will be saved automatically with a fresh location.');
+    }catch(error){
+      if(gen===autoGeneration){stopAuto();autoStatus('Automatic saving off: '+error.message+' Enable again to retry.');}
+    }
+  };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto();});
   window.addEventListener('pagehide',stopAuto);
   const status = msg => { el('reportStatus').textContent = msg; };
@@ -22,56 +42,58 @@
     const values = (data.detections || []).map(x => x.confidence).filter(x => Number.isFinite(x) && x >= 0 && x <= 1);
     return values.length ? Math.max(...values) : null;
   };
-  function candidate(type, data) {
+  function candidate(type, data, capturedAt) {
     const count = type === 'video' ? data.detections_total : data.count;
     if (!eligible(data, count)) return null;
-    return {type, count, confidence:score(data), detected_at:new Date().toISOString(),
+    return {type, count, confidence:score(data), detected_at:capturedAt||new Date().toISOString(),
       evidence: type === 'live' ? 'data:image/jpeg;base64,' + data.image_base64 : null,
       imageUrl:type === 'image' ? data.image_url : null};
   }
   window.RoadReports = {
     resetUpload() { upload = null; el('reportUpload').disabled = true; },
     setUpload(type,data) { upload = candidate(type,data); el('reportUpload').disabled = !upload; },
-    setLive(data) { live = data ? candidate('live',data) : null; el('reportLive').disabled = !live; if(data) maybeAuto(live,data); else { positives=0; negatives=0; } },
+    setLive(data,capturedAt) { live = data ? candidate('live',data,capturedAt) : null; el('reportLive').disabled = !live; if(data) maybeAuto(live,data); else { positives=0; negatives=0; } },
     stopAuto
   };
   async function maybeAuto(item,data) {
-    if(!el('autoReportConsent').checked || document.hidden || !stream) return;
+    if(!autoReady || !el('autoReportConsent').checked || document.hidden || !stream) return;
     if(data.count===0){ positives=0; if(++negatives>=3)episode=false; return; }
     negatives=0;
     if(!item || item.confidence===null || item.confidence<.5){positives=0;return;}
     if(++positives<3 || episode || autoBusy || Date.now()-lastAttempt<30000) return;
-    episode=true; autoBusy=true; lastAttempt=Date.now();
+    autoBusy=true; lastAttempt=Date.now();
     const gen=autoGeneration;
     const active=()=>gen===autoGeneration&&el('autoReportConsent').checked&&!document.hidden&&!!stream;
     autoStatus('Detection found. Requesting fresh device location...');
     try {
-      if(!window.isSecureContext || !navigator.geolocation)throw Error('Location unavailable in this browser.');
-      const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:10000}));
+      const pos=await freshLocation();
       if(!active())return;
-      const {latitude,longitude,accuracy}=pos.coords;
+      const {latitude,longitude,accuracy}=pos;
       if(![latitude,longitude,accuracy,pos.timestamp].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||accuracy>200||Math.abs(pos.timestamp-Date.now())>30000||Math.abs(pos.timestamp-Date.parse(item.detected_at))>30000)throw Error('Location too imprecise or stale; use a manual report.');
       const body={submission_id:crypto.randomUUID(),source:'live',detection_count:item.count,max_confidence:item.confidence,
         detected_at:item.detected_at,latitude,longitude,location_source:'device',accuracy_m:accuracy,
         location_captured_at:new Date(pos.timestamp).toISOString(),notes:'Automatic live observation; unverified device location.',consent:true,
         evidence_jpeg:item.evidence.split(',')[1]};
       if(!active())return;
+      if(negatives>=3){autoStatus('Scene changed before saving; waiting for the next detection.');return;}
+      episode=true; // After submitting, do not repeat an ambiguous save until the scene clears.
       const response=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const saved=await response.json();
       if(!response.ok)throw Error(typeof saved.detail==='string'?saved.detail:'Save rejected.');
       if(active())autoStatus('Saved automatically · '+saved.id+' · pending review.');
       window.RoadDashboard?.refresh();
-    }catch(error){if(active())autoStatus('Not saved: '+(error.message||'Location denied or unavailable.')+' Show a clear scene before trying again.');}
+    }catch(error){if(active())autoStatus('Not saved: '+(error.message||'Location denied or unavailable.')+(episode?' Show a clear scene before trying again.':' Will retry after the cooldown if a pothole remains visible.'));}
     finally{autoBusy=false;}
   }
   function clearDraft() {
-    draftVersion++;
+    draftVersion++;gpsVersion++;gpsPending=false;
+    el('reportUseGps').disabled=false;el('reportSave').disabled=false;
     draft = null; location = null;
     el('reportForm').reset();
     el('reportForm').classList.add('hidden');
     el('reportImage').removeAttribute('src');
     el('reportImage').classList.add('hidden');
-    el('reportLocationInfo').textContent = 'Manual location: enter coordinates from a map.';
+    el('reportLocationInfo').textContent = 'Use my current location to fill coordinates automatically, or enter the original observation location manually.';
   }
   async function jpegFromImage(url) {
     if (!/^\/api\/output\/[a-f0-9]{32}\.jpg$/.test(url || '')) throw Error('Invalid evidence URL');
@@ -106,21 +128,34 @@
   el('reportUpload').onclick=()=>openDraft(upload);
   el('reportLive').onclick=()=>{const snapshot=live;if(snapshot){stopCamera();openDraft(snapshot);}};
   el('reportDiscard').onclick=()=>{if(!saving){clearDraft();status('Draft discarded.');}};
-  el('reportUseGps').onclick=()=>{
-    if(!capturedLocation){el('reportLocationInfo').textContent='No device location captured. Use the GPS section first.';return;}
-    location={...capturedLocation};
-    el('reportLat').value=location.latitude;
-    el('reportLon').value=location.longitude;
+  el('reportUseGps').onclick=async()=>{
+    if(!draft || saving || gpsPending)return;
+    const version=++gpsVersion;
+    gpsPending=true;el('reportUseGps').disabled=true;el('reportSave').disabled=true;
     el('reportConsent').checked=false;
-    el('reportLocationInfo').textContent='Device position, ±'+Math.round(location.accuracy)+' m, captured '+new Date(location.timestamp).toLocaleString()+'. Confirm this matches the observation.';
+    el('reportLocationInfo').textContent='Requesting current device location...';
+    try{
+      const pos=await freshLocation();
+      if(version!==gpsVersion || !draft)return;
+      location=pos;
+      el('reportLat').value=pos.latitude;
+      el('reportLon').value=pos.longitude;
+      el('reportConsent').checked=false;
+      el('reportLocationInfo').textContent='Coordinates filled automatically · accuracy ±'+Math.round(pos.accuracy)+' m · '+new Date(pos.timestamp).toLocaleString()+'. Confirm this is where the road damage was observed.';
+    }catch(error){
+      if(version===gpsVersion)el('reportLocationInfo').textContent=error.message+' Existing coordinates were not changed. Retry or enter the observation location manually.';
+    }finally{
+      if(version===gpsVersion){gpsPending=false;el('reportUseGps').disabled=false;el('reportSave').disabled=false;}
+    }
   };
   for(const id of ['reportLat','reportLon']) el(id).oninput=()=>{
+    gpsVersion++;gpsPending=false;el('reportUseGps').disabled=false;el('reportSave').disabled=false;
     location=null;el('reportConsent').checked=false;
     el('reportLocationInfo').textContent='Manual location: verify the coordinates correspond to the road damage.';
   };
   el('reportForm').onsubmit=async event=>{
     event.preventDefault();
-    if(!draft || saving || !el('reportForm').reportValidity())return;
+    if(!draft || saving || gpsPending || !el('reportForm').reportValidity())return;
     const lat=el('reportLat').valueAsNumber, lon=el('reportLon').valueAsNumber;
     if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){status('Invalid coordinates.');return;}
     const body={submission_id:draft.submission_id,source:draft.type,detection_count:draft.count,max_confidence:draft.confidence,

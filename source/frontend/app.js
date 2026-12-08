@@ -83,6 +83,7 @@ async function sendFrame(generation) {
       const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
       canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const capturedAt = new Date().toISOString();
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .72));
       if (!blob || generation !== cameraGeneration) return;
@@ -101,7 +102,7 @@ async function sendFrame(generation) {
         if (data.model_type !== 'custom') throw new Error('Custom pothole model required');
         $('cameraResult').src = 'data:image/jpeg;base64,' + data.image_base64;
         $('cameraResult').classList.remove('hidden');
-        window.RoadReports?.setLive(data);
+        window.RoadReports?.setLive(data,capturedAt);
         $('cameraStatus').textContent = data.count + ' detections in sampled frame · ' + data.latency_ms + ' ms inference';
       } finally {
         clearTimeout(timeout);

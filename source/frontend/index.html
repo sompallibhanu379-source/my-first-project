@@ -52,11 +52,11 @@
       <div class="camera"><video id="camera" autoplay playsinline muted></video><img id="cameraResult" class="hidden" alt="Live annotated frame"><div id="cameraPlaceholder">Camera preview appears here</div></div>
       <div class="actions"><button class="primary" id="startCamera">Start camera</button><button class="secondary" id="stopCamera" disabled>Stop</button><span class="muted" id="cameraStatus">Camera is off</span></div>
       <div style="margin-top:14px"><label for="liveConfidence">Confidence: <span id="liveConfidenceValue">0.25</span></label> <input type="range" id="liveConfidence" min="0.10" max="0.90" step="0.05" value="0.25"></div>
-      <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone or location is requested. The camera endpoint does not save frames to disk.</label></p>
+      <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone is requested. Location is only requested for optional reporting. The camera endpoint does not save frames to disk.</label></p>
       <div class="actions"><button class="secondary" id="reportLive" disabled>Report current detection</button></div>
       <div class="stat" style="margin-top:16px"><h3>Automatic live reports</h3>
       <label><input type="checkbox" id="autoReportConsent"> While I use the camera, automatically capture device location on qualifying detections and save annotated frames, coordinates and timestamps locally. I have permission to record this scene; avoid people and number plates.</label>
-      <p class="tiny muted">Off by default. Three consecutive positive samples, maximum confidence at least 50%, fresh location accuracy within 200 m, at least 30 seconds between attempts and three clear samples before another report. This reduces repeats, but does not identify unique potholes. Stop camera to disable; do not use while driving.</p>
+      <p class="tiny muted">Off by default. Enable this option and allow location permission once; qualifying camera detections automatically save an annotated photo and fresh device coordinates. Three consecutive positive samples, maximum confidence at least 50%, fresh location accuracy within 200 m, at least 30 seconds between attempts and three clear samples after a submission before another report. Location failures may retry after the cooldown. This reduces repeats, but does not identify unique potholes. Stop camera to disable; do not use while driving.</p>
       <p id="autoReportStatus" class="muted" role="status">Automatic saving is off.</p></div>
       <p class="tiny muted">Camera access requires localhost or HTTPS and browser permission. This is a sampled-frame demo, not a real-time driving warning. Test while stationary; never operate the app while driving.</p>
     </section>
@@ -78,8 +78,8 @@
         <img id="reportImage" alt="Annotated report evidence" class="hidden" style="display:block;max-width:100%;max-height:320px;margin-bottom:12px;border-radius:8px">
         <p id="reportEvidenceNote" class="muted"></p>
         <p class="muted">Enter the location where the road damage was observed. For old files, do not use your current position unless it matches the recorded scene. Video counts include repeated detections across frames, not unique potholes.</p>
-        <div class="actions" style="flex-wrap:wrap"><a class="secondary" href="#gps">Capture device location</a><button type="button" class="secondary" id="reportUseGps">Use captured location</button></div>
-        <p id="reportLocationInfo" class="muted" role="status">Manual location: enter coordinates from a map.</p>
+        <div class="actions" style="flex-wrap:wrap"><button type="button" class="secondary" id="reportUseGps">Use my current location</button></div>
+        <p id="reportLocationInfo" class="muted" role="status">Use my current location to fill coordinates automatically, or enter the original observation location manually.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px">
           <label>Latitude <input id="reportLat" type="number" step="any" min="-90" max="90" required style="display:block;width:100%"></label>
           <label>Longitude <input id="reportLon" type="number" step="any" min="-180" max="180" required style="display:block;width:100%"></label>
@@ -103,8 +103,8 @@
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>
 </div>
-<script src="/static/app.js?v=4"></script>
-<script src="/static/reports.js?v=6"></script>
+<script src="/static/app.js?v=8"></script>
+<script src="/static/reports.js?v=8"></script>
 <script src="/static/report_plot.js?v=7"></script>
 <script src="/static/dashboard.js?v=7"></script>
 </body></html>
