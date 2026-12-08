@@ -13,6 +13,7 @@
     <a class="nav active" href="#overview">▦ <span>Overview</span></a>
     <a class="nav" href="#detect">◎ <span>Detection studio</span></a>
     <a class="nav" href="#live">◉ <span>Live camera</span></a>
+    <a class="nav" href="#gps">⌖ <span>Location</span></a>
     <div class="sidebottom"><div class="statusdot"></div><span>Local inference server</span></div>
   </aside>
   <main class="main">
@@ -50,6 +51,15 @@
       <div style="margin-top:14px"><label for="liveConfidence">Confidence: <span id="liveConfidenceValue">0.25</span></label> <input type="range" id="liveConfidence" min="0.10" max="0.90" step="0.05" value="0.25"></div>
       <p class="tiny muted"><label><input type="checkbox" id="cameraConsent"> I allow sampled camera frames to be sent to this inference server when I press Start. No microphone or location is requested. The camera endpoint does not save frames to disk.</label></p>
       <p class="tiny muted">Camera access requires localhost or HTTPS and browser permission. This is a sampled-frame demo, not a real-time driving warning. Test while stationary; never operate the app while driving.</p>
+    </section>
+    <section id="gps" class="panel">
+      <div class="panelhead"><div><div class="eyebrow">LOCATION CAPTURE</div><h2>GPS location</h2><p class="muted">Capture approximate device position for a future report.</p></div><span class="tag">OPTIONAL</span></div>
+      <p class="muted">Location is requested only when you press Capture. Coordinates stay in this page until cleared or refreshed. They are not sent to our server. Opening the external map shares coordinates with OpenStreetMap.</p>
+      <div class="actions" style="flex-wrap:wrap"><button class="primary" id="captureLocation">Capture location</button><button class="secondary" id="clearLocation" disabled>Clear location</button></div>
+      <p id="gpsStatus" class="muted" role="status" aria-live="polite">No location captured.</p>
+      <div id="gpsDetails" class="hidden"><dl><dt>Latitude</dt><dd id="gpsLat"></dd><dt>Longitude</dt><dd id="gpsLon"></dd><dt>Accuracy</dt><dd id="gpsAccuracy"></dd><dt>Captured</dt><dd id="gpsTime"></dd></dl>
+      <p class="tiny muted">Device location is not the exact pothole location. Laptop position may be Wi-Fi based. Capture while stationary.</p>
+      <a id="gpsMapLink" class="secondary" target="_blank" rel="noopener noreferrer">Open map (shares coordinates)</a></div>
     </section>
     <footer>RoadSight · Academic prototype · Human inspection required · No depth or severity estimation</footer>
   </main>

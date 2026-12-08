@@ -22,9 +22,12 @@ From repository root, using a compatible Python environment:
 
 Open http://127.0.0.1:8000/#live. CPU is the default. To try Apple Silicon acceleration, set DETECTION_DEVICE=mps before launching. Camera permission is required. The checkpoint is ../best.pt by default.
 
+## Phase 2: location capture
+
+Optional one-shot browser geolocation, coordinates, accuracy and timestamp, clear control, and explicit external OpenStreetMap link. No server upload or persistent storage. Laptop and mobile permission tests pending. Initial laptop camera test reported successful by project owner.
+
 ## Upcoming phases
 
-2. GPS: optional explicit location capture, accuracy and timestamp, map preview. Device position is not the exact pothole location.
 3. Reports: user-reviewed submission, validation, private storage, duplicate review, and export. Select persistent database after local prototype.
 4. Admin: authentication/authorization, map and counts, report review and repair statuses.
 5. HTTPS staging deployment and real mobile tests, followed by release review.

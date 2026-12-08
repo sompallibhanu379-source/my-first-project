@@ -121,3 +121,51 @@ $('stopCamera').onclick = () => stopCamera();
 $('cameraConsent').onchange = () => { if (!$('cameraConsent').checked) stopCamera(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && stream) stopCamera('Camera stopped when page was hidden.'); });
 window.addEventListener('pagehide', () => stopCamera());
+
+// One-shot location, held in page memory only.
+let locationGeneration = 0;
+let capturedLocation = null;
+function clearLocation(message = 'No location captured.') {
+  locationGeneration++;
+  capturedLocation = null;
+  for (const id of ['gpsLat','gpsLon','gpsAccuracy','gpsTime']) $(id).textContent = '';
+  $('gpsMapLink').removeAttribute('href');
+  $('gpsDetails').classList.add('hidden');
+  $('captureLocation').disabled = false;
+  $('clearLocation').disabled = true;
+  $('gpsStatus').textContent = message;
+}
+$('clearLocation').onclick = () => clearLocation();
+$('captureLocation').onclick = () => {
+  clearLocation();
+  if (!window.isSecureContext || !navigator.geolocation) {
+    $('gpsStatus').textContent = 'Location requires a supported browser on HTTPS or localhost.';
+    return;
+  }
+  const generation = locationGeneration;
+  $('captureLocation').disabled = true;
+  $('clearLocation').disabled = false;
+  $('gpsStatus').textContent = 'Requesting location permission...';
+  navigator.geolocation.getCurrentPosition(position => {
+    if (generation !== locationGeneration) return;
+    const {latitude, longitude, accuracy} = position.coords;
+    if (![latitude, longitude, accuracy].every(Number.isFinite) || Math.abs(latitude)>90 || Math.abs(longitude)>180 || accuracy<0) {
+      clearLocation('Invalid location returned. Try again.');
+      return;
+    }
+    capturedLocation = {latitude, longitude, accuracy, timestamp: position.timestamp};
+    $('gpsLat').textContent = latitude.toFixed(6);
+    $('gpsLon').textContent = longitude.toFixed(6);
+    $('gpsAccuracy').textContent = Math.round(accuracy) + ' m';
+    $('gpsTime').textContent = new Date(position.timestamp).toLocaleString();
+    const lat = latitude.toFixed(6), lon = longitude.toFixed(6);
+    $('gpsMapLink').href = 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=16/'+lat+'/'+lon;
+    $('gpsDetails').classList.remove('hidden');
+    $('captureLocation').disabled = false;
+    $('gpsStatus').textContent = 'Location captured. Verify it before reporting.';
+  }, error => {
+    if (generation !== locationGeneration) return;
+    clearLocation(({1:'Location permission denied.',2:'Location unavailable.',3:'Location request timed out.'})[error.code] || 'Location capture failed.');
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+};
+window.addEventListener('pagehide', () => clearLocation());
