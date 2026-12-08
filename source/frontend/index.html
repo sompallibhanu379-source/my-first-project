@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoadSight | Intelligent Pothole Detection</title>
-<link rel="stylesheet" href="/static/style.css?v=9">
+<link rel="stylesheet" href="/static/style.css?v=10">
 </head>
 <body>
 <div class="shell">
@@ -84,6 +84,12 @@
           <label>Latitude <input id="reportLat" type="number" step="any" min="-90" max="90" required style="display:block;width:100%"></label>
           <label>Longitude <input id="reportLon" type="number" step="any" min="-180" max="180" required style="display:block;width:100%"></label>
         </div>
+        <div class="map-tools">
+          <button type="button" class="secondary" id="reportMapOpen">Adjust location on street map</button>
+          <button type="button" class="secondary hidden" id="reportMapClose">Close street map</button>
+          <p class="tiny muted">Opening the street map loads third-party map tiles and reveals the viewed area and your IP address to the map provider. Drag the map to explore, zoom, then tap a road or drag the pin to select the observation location. Manual coordinates remain available.</p>
+          <p id="reportMapStatus" class="muted" role="status"></p><div id="reportStreetMap" class="street-map hidden" aria-label="Choose observation location"></div>
+        </div>
         <label style="display:block;margin-top:12px">Road / landmark / notes (optional)<textarea id="reportNotes" maxlength="500" rows="3" style="display:block;width:100%"></textarea></label>
         <p class="tiny muted"><label><input type="checkbox" id="reportConsent" required> I reviewed the detection and location, have permission to save the evidence, and agree to store this report on the local server. Avoid identifiable people and number plates.</label></p>
         <div class="actions" style="flex-wrap:wrap"><button class="primary" type="submit" id="reportSave">Save report locally</button><button class="secondary" type="button" id="reportDiscard">Discard draft</button></div>
@@ -96,7 +102,11 @@
       <div id="adminContent" class="hidden">
       <div class="stats dashboard-stats" style="margin-top:16px"><button type="button" class="stat dashboard-filter" data-filter="all" aria-pressed="true" aria-controls="dashList"><span>TOTAL REPORTS</span><strong id="dashTotal">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="pending" aria-pressed="false" aria-controls="dashList"><span>PENDING</span><strong id="dashPending">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="reviewed" aria-pressed="false" aria-controls="dashList"><span>REVIEWED</span><strong id="dashReviewed">—</strong><small>View reports ›</small></button><button type="button" class="stat dashboard-filter" data-filter="repair_reported" aria-pressed="false" aria-controls="dashList"><span>REPAIR REPORTED</span><strong id="dashRepaired">—</strong><small>View reports ›</small></button></div>
       <p id="dashStatus" class="muted" role="status">Open this section or refresh to view reports.</p>
-      <h3>Report locations</h3><p class="muted">Private coordinate plot of the selected reports, without external map tiles. Select a marker to inspect a report. Locations are approximate observations.</p><div id="reportPlot" class="report-plot"></div><p id="plotStatus" class="muted" role="status"></p><div id="plotDetail"></div><h3 id="dashFilterTitle">All reports</h3><div id="dashList"></div>
+      <h3>Report analytics</h3>
+      <p class="muted">Status breakdown covers all saved reports. Source counts, average available confidence and seven-day trend cover only the latest matching reports shown below.</p>
+      <div id="reportAnalytics" class="analytics-grid"></div>
+      <h3>Report locations</h3><p class="muted">Private coordinate plot of the selected reports, without external map tiles. Select a marker to inspect a report. Locations are approximate observations.</p><div id="reportPlot" class="report-plot"></div>
+      <div class="map-tools"><button type="button" class="secondary" id="dashMapOpen">Explore on street map</button><button type="button" class="secondary hidden" id="dashMapClose">Close street map</button><button type="button" class="secondary hidden" id="dashMapFit">Fit report markers</button><p class="tiny muted">Optional external map tiles reveal the viewed area and your IP address. The map supports pan and zoom; markers represent saved observation coordinates, not verified pothole positions.</p><p id="dashMapStatus" class="muted" role="status"></p><div id="dashStreetMap" class="street-map hidden" aria-label="Explore report locations"></div></div><p id="plotStatus" class="muted" role="status"></p><div id="plotDetail"></div><h3 id="dashFilterTitle">All reports</h3><div id="dashList"></div>
       <p class="tiny muted">Latest 100 reports matching the selected status. A report may contain multiple or repeated detections. Map links share coordinates with OpenStreetMap only when opened. Repair status is manually recorded and is not confirmation by a road authority.</p>
       </div>
     </section>
@@ -105,7 +115,9 @@
 </div>
 <script src="/static/app.js?v=8"></script>
 <script src="/static/location_validation.js?v=9"></script>
-<script src="/static/reports.js?v=9"></script>
+<script src="/static/street_maps.js?v=10"></script>
+<script src="/static/analytics.js?v=10"></script>
+<script src="/static/reports.js?v=10"></script>
 <script src="/static/report_plot.js?v=7"></script>
-<script src="/static/dashboard.js?v=7"></script>
+<script src="/static/dashboard.js?v=10"></script>
 </body></html>

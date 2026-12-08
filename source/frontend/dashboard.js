@@ -37,7 +37,7 @@
   }
   function locked(message){
     el('adminContent').classList.add('hidden');el('refreshReports').classList.add('hidden');el('adminLogout').classList.add('hidden');el('adminLogin').classList.remove('hidden');
-    el('dashList').replaceChildren();window.RoadPlot.render([]);
+    el('dashList').replaceChildren();window.RoadPlot.render([]);window.RoadMaps.clearDashboard();window.RoadAnalytics.clear();
     for(const id of ['dashTotal','dashPending','dashReviewed','dashRepaired'])el(id).textContent='—';
     el('adminStatus').textContent=message||'Administrator login required.';
   }
@@ -58,7 +58,7 @@
       const response=await request('/api/reports?filter='+encodeURIComponent(currentFilter));const data=await response.json();if(version!==refreshVersion)return;
       el('adminLogin').classList.add('hidden');el('adminContent').classList.remove('hidden');el('adminLogout').classList.remove('hidden');el('refreshReports').classList.remove('hidden');el('adminStatus').textContent='Signed in as local administrator.';
       el('dashTotal').textContent=data.counts.total;el('dashPending').textContent=data.counts.pending;el('dashReviewed').textContent=data.counts.reviewed;el('dashRepaired').textContent=data.counts.repair_reported;
-      el('dashList').replaceChildren(...data.reports.map(card));window.RoadPlot.render(data.reports);el('dashStatus').textContent=data.reports.length?'Showing '+data.reports.length+' of '+data.counts[currentFilter==='all'?'total':currentFilter]+' matching reports.':'No reports match this status.';
+      el('dashList').replaceChildren(...data.reports.map(card));window.RoadPlot.render(data.reports);window.RoadMaps.setDashboard(data.reports);window.RoadAnalytics.render(data);el('dashStatus').textContent=data.reports.length?'Showing '+data.reports.length+' of '+data.counts[currentFilter==='all'?'total':currentFilter]+' matching reports.':'No reports match this status.';
     }catch(e){if(version===refreshVersion){locked(e.message);}}
   }
   window.RoadDashboard={refresh};el('refreshReports').onclick=refresh;

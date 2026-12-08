@@ -89,6 +89,7 @@
   }
   function clearDraft() {
     draftVersion++;gpsVersion++;gpsPending=false;
+    window.RoadMaps.closeReport();
     el('reportUseGps').disabled=false;el('reportSave').disabled=false;
     draft = null; location = null;
     el('reportForm').reset();
@@ -147,6 +148,7 @@
       location=pos.timestamp===null?null:pos;
       el('reportLat').value=pos.latitude;
       el('reportLon').value=pos.longitude;
+      window.RoadMaps.syncReport(pos);
       el('reportConsent').checked=false;
       const timeText=pos.timestamp===null?'Browser did not provide a reliable capture time; coordinates will be saved as manually confirmed.':('Location time: '+new Date(pos.timestamp).toLocaleString()+'.'+(pos.stale?' Older browser location: verify or retry before saving.':''));
       el('reportLocationInfo').textContent='Coordinates filled automatically · accuracy ±'+Math.round(pos.accuracy)+' m. '+timeText+(pos.accuracy>200?' Low location accuracy.':'')+' Confirm this is where the road damage was observed.';
@@ -160,6 +162,14 @@
     gpsVersion++;gpsPending=false;el('reportUseGps').disabled=false;el('reportSave').disabled=false;
     location=null;el('reportConsent').checked=false;
     el('reportLocationInfo').textContent='Manual location: verify the coordinates correspond to the road damage.';
+    window.RoadMaps.syncReport();
+  };
+  window.RoadMaps.onPick=(lat,lon)=>{
+    if(!draft || saving || gpsPending)return false;
+    gpsVersion++;location=null;el('reportConsent').checked=false;
+    el('reportLat').value=lat.toFixed(6);el('reportLon').value=lon.toFixed(6);
+    el('reportLocationInfo').textContent='Location adjusted on map. Saved as manually confirmed coordinates, not measured GPS accuracy. Confirm the road location before saving.';
+    return true;
   };
   el('reportForm').onsubmit=async event=>{
     event.preventDefault();
@@ -173,6 +183,7 @@
       notes:el('reportNotes').value,consent:el('reportConsent').checked,
       evidence_jpeg:draft.evidence?.split(',')[1]??null};
     saving=true;
+    window.RoadMaps.closeReport();
     const controls=[...el('reportForm').querySelectorAll('input,textarea,button')];
     controls.forEach(x=>x.disabled=true);
     status(cloudMode?'Saving report to Supabase...':'Saving report to the local database...');
