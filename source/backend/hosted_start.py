@@ -15,7 +15,9 @@ if not pilot.enabled():
 try:
     pilot.validate_settings()
     ready = True
-except RuntimeError:
+except RuntimeError as exc:
+    # validate_settings emits only static messages, never secret values.
+    print('RoadSight setup blocked: '+str(exc),flush=True)
     ready = False
 
 if ready:
